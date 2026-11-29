@@ -13,6 +13,7 @@ private final class FakeDeviceService: DeviceService {
     var dpi: DeviceDPIState?
     var wheelColour: WheelColour?
     var probeError: HIDError?
+    var hasteConnections: [String: HasteConnection] = [:]
     var probeCount = 0
     var permissionRequests = 0
     var lightingColors: [RGBColor] = []
@@ -41,6 +42,9 @@ private final class FakeDeviceService: DeviceService {
         return DeviceSnapshot(info: nil, battery: battery, error: nil, dpi: dpi, wheelColour: wheelColour)
     }
     func availableDevices() -> [DeviceFingerprint] { devices }
+    func hasteConnection(for fingerprint: DeviceFingerprint) async -> HasteConnection? {
+        hasteConnections[fingerprint.attachmentKey]
+    }
     func setActiveDevice(_ fingerprint: DeviceFingerprint?) async {
         selections.append(fingerprint?.stableKey)
         if let fingerprint { self.fingerprint = fingerprint }
@@ -303,14 +307,42 @@ enum ViewModelTests {
         let cable = DeviceFingerprint(vendorID: fingerprint.vendorID, productID: 0x048E,
             product: fingerprint.product, usagePage: fingerprint.usagePage, usage: fingerprint.usage,
             maxInput: 64, maxOutput: 64, maxFeature: 0, registryEntryID: 10, locationID: 456)
+        let sameMouseID = Data([2, 2, 1, 2, 3, 4, 1, 0])
+        let otherMouseID = Data([2, 2, 4, 3, 2, 1, 1, 0])
+        service.hasteConnections[fingerprint.attachmentKey] = HasteConnection(identifier: sameMouseID, isLinked: true)
+        await viewModel.refresh()
+        let wirelessRowID = ConfigurableDevice.hid(fingerprint, hasteID: viewModel.hasteDeviceIDs[fingerprint.attachmentKey]).id
         let devicesBeforeCable = service.devices
+        service.hasteConnections[cable.attachmentKey] = HasteConnection(identifier: sameMouseID, isLinked: nil)
+        service.hasteConnections[fingerprint.attachmentKey] = HasteConnection(identifier: nil, isLinked: false)
         service.devices.append(cable)
         await viewModel.refresh()
         precondition(viewModel.activeProfile?.fingerprint == cable,
-                     "Plugging in the Haste cable must switch from the still-attached receiver")
+                     "Plugging in the same mouse must switch from the still-attached receiver")
+        precondition(viewModel.availableDevices.contains(fingerprint) && !viewModel.configurableDevices.contains(fingerprint))
+        precondition(ConfigurableDevice.hid(cable, hasteID: viewModel.hasteDeviceIDs[cable.attachmentKey]).id == wirelessRowID,
+                     "A mouse must retain its settings row identity across transports")
+
+        service.hasteConnections[fingerprint.attachmentKey] = HasteConnection(identifier: otherMouseID, isLinked: true)
+        await viewModel.refresh()
+        precondition(viewModel.configurableDevices.contains(fingerprint) && viewModel.configurableDevices.contains(cable),
+                     "A second connected mouse of the same model must be listed separately")
         await viewModel.setActiveDevice(fingerprint)
         precondition(viewModel.activeProfile?.fingerprint == fingerprint,
-                     "An explicit receiver selection must work while the cable is present")
+                     "An explicit selection of the other mouse must work while the cable is present")
+        service.hasteConnections[fingerprint.attachmentKey] = HasteConnection(identifier: nil, isLinked: false)
+        await viewModel.refresh()
+        precondition(viewModel.configurableDevices.contains(fingerprint), "Keep a known different receiver while its mouse sleeps")
+        service.devices = [cable]
+        await viewModel.refresh()
+        service.hasteConnections[fingerprint.attachmentKey] = nil
+        service.devices = [fingerprint, cable]
+        await viewModel.refresh()
+        precondition(viewModel.configurableDevices.count == 2, "Keep both attachments when link status is unavailable")
+        service.hasteConnections[fingerprint.attachmentKey] = HasteConnection(identifier: nil, isLinked: false)
+        await viewModel.refresh()
+        precondition(viewModel.configurableDevices == [cable], "An idle receiver with no identified mouse is not a second mouse")
+
         service.devices = devicesBeforeCable
         await viewModel.setActiveDevice(otherMouse)
         service.devices.append(cable)
@@ -319,12 +351,12 @@ enum ViewModelTests {
                      "A Haste cable must not take over an unrelated mouse selection")
         service.devices = [fingerprint, cable]
         await viewModel.setActiveDevice(nil)
-        precondition(viewModel.activeProfile?.fingerprint == cable,
-                     "Automatic selection must prefer the cable when both interfaces are already present")
-        service.devices = [fingerprint]
+        precondition(viewModel.activeProfile?.fingerprint == cable)
+        service.hasteConnections[fingerprint.attachmentKey] = HasteConnection(identifier: sameMouseID, isLinked: true)
+        service.devices = [otherMouse, fingerprint]
         await viewModel.refresh()
         precondition(viewModel.activeProfile?.fingerprint == fingerprint,
-                     "Unplugging the cable must return to the receiver")
+                     "Unplugging the cable must return to the receiver of the same mouse")
 
         service.devices = devicesBeforeCable
         service.devices.removeAll { $0 == fingerprint }

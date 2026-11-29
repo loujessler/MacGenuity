@@ -30,6 +30,20 @@ final class PulsefireHasteProfile: DeviceProfile {
     static let linkRequest = read(0x46, label: "wireless link status")
     static let dpiRequest = read(0x53, label: "DPI levels")
     static let pairedMouseInfoRequest = read(0x50, selector: 5, label: "paired mouse firmware")
+    private static let identifierRequestPrefix: [UInt8] = [0x57, 0x13, 0x01]
+    static let identifierRequest: ProfilePacket = {
+        var bytes = Data(count: PacketUtils.packetSize)
+        bytes.replaceSubrange(0..<identifierRequestPrefix.count, with: identifierRequestPrefix)
+        return ProfilePacket(bytes: bytes, send: .output, receive: .input,
+                             responsePrefix: identifierRequestPrefix + [8], label: "mouse identifier")
+    }()
+
+    static func parseIdentifier(_ data: Data) throws -> Data {
+        guard data.count >= 12, data.starts(with: identifierRequestPrefix + [8]) else {
+            throw HIDError.unexpectedResponse
+        }
+        return Data(data.dropFirst(4).prefix(8))
+    }
 
     static func parseDPI(_ data: Data) throws -> DeviceDPIState {
         guard data.count >= 37, data.starts(with: [0x53, 0, 0, 0x21]), data[4] < 5 else {

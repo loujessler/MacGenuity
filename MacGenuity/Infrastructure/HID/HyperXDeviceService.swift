@@ -276,6 +276,39 @@ actor HyperXDeviceService: DeviceService {
         return registry.representativeDevices(in: devices)
     }
 
+    func hasteConnection(for fingerprint: DeviceFingerprint) -> HasteConnection? {
+        guard fingerprint.isPulsefireHasteWireless, registry.supportsMouseControls(fingerprint) else { return nil }
+
+        func readConnection(using transport: HIDTransport) throws -> HasteConnection {
+            func read(_ request: ProfilePacket) throws -> Data {
+                try transport.sendAndAwaitInputReport(
+                    request.bytes, as: .output, expectingCommand: request.bytes[0], reportID: request.reportID,
+                    responsePrefix: request.responsePrefix, timeoutMs: 500)
+            }
+            let linked = fingerprint.isWiredPulsefireHaste ? nil
+                : try PulsefireHasteProfile.isLinked(read(PulsefireHasteProfile.linkRequest))
+            let identifier = linked == false ? nil
+                : try? PulsefireHasteProfile.parseIdentifier(read(PulsefireHasteProfile.identifierRequest))
+            return HasteConnection(identifier: identifier, isLinked: linked)
+        }
+
+        do {
+            if activeFingerprint?.matchesAttachment(fingerprint) == true, let transport {
+                return try readConnection(using: transport)
+            }
+            guard let candidate = HIDDeviceFinder.discoverCandidates(logger: logger).first(where: {
+                fingerprint.matchesAttachment($0.fingerprint)
+            }) else { return nil }
+            // A discovery probe must not replace the transport used for mouse settings.
+            let probeTransport = HIDTransport(device: candidate.device, logger: logger)
+            try probeTransport.open()
+            return try readConnection(using: probeTransport)
+        } catch {
+            logger.debug(.hid, "Haste connection information unavailable: \(error.localizedDescription)")
+            return nil
+        }
+    }
+
     func setActiveDevice(_ fingerprint: DeviceFingerprint?) async {
         preferredDevice = fingerprint
         if let fp = fingerprint {

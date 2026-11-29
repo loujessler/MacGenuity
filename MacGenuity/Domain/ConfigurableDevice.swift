@@ -11,12 +11,13 @@
 import Foundation
 
 enum ConfigurableDevice: Identifiable, Hashable {
-    case hid(DeviceFingerprint)
+    case hid(DeviceFingerprint, hasteID: Data? = nil)
     case microphone(MicrophoneInfo)
 
     var id: String {
         switch self {
-        case .hid(let fp):       return "hid:" + fp.attachmentKey
+        case .hid(let fp, let hasteID):
+            return hasteID.map { "haste:" + $0.base64EncodedString() } ?? "hid:" + fp.attachmentKey
         case .microphone(let m): return m.uid.isEmpty ? "audio-id:\(m.id)" : "mic:" + m.uid
         }
     }
@@ -34,7 +35,7 @@ enum ConfigurableDevice: Identifiable, Hashable {
 
     var displayName: String {
         switch self {
-        case .hid(let fp):
+        case .hid(let fp, _):
             return fp.product.isEmpty ? "Unnamed HyperX" : fp.product
         case .microphone(let m):
             return m.displayName
@@ -53,7 +54,7 @@ enum ConfigurableDevice: Identifiable, Hashable {
 
     var category: Category {
         switch self {
-        case .hid(let fp):
+        case .hid(let fp, _):
             let name = fp.lowercaseProduct
             if name.contains("cast") || name.contains("mic") { return .microphone }
             if name.contains("cloud") || name.contains("headset") { return .headset }

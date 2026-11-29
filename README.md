@@ -52,7 +52,7 @@ If Google Meet reports that your SoloCast is muted while people can hear you, lo
 
 | Device | Available controls | Verification |
 | --- | --- | --- |
-| **Pulsefire Haste Wireless** (PF002) | Battery, wheel lighting, active DPI, five editable levels, button assignments and firmware | USB receiver `03F0:028E` and cable `03F0:048E` tested on hardware. MacGenuity selects the cable automatically when one receiver and one cable are present. |
+| **Pulsefire Haste Wireless** (PF002) | Battery, wheel lighting, active DPI, five editable levels, button assignments and firmware | USB receiver `03F0:028E` and cable `03F0:048E` tested on hardware. Settings shows one row per identified mouse with its active connection. |
 | **Pulsefire Haste 2 Wireless** | Battery monitoring through receiver `03F0:0F98` | Numbered HID reports checked against two independent clients and covered by packet tests. Hardware confirmation is still open. |
 | **SoloCast** | Hardware mute switch on the supported USB revision, input level, sample rate and default-input status. Other revisions use the touch sensor. | On `03F0:078B` revision `4112`, the USB mute state was read directly while CoreAudio reported a different value. |
 | **QuadCast 2 S** | Per-LED colour, spatial effects, 108-LED painter, 32-frame animation editor and return to firmware animation | Captured USB descriptors, 12 × 9 lamp geometry and dedicated protocol and renderer tests. |

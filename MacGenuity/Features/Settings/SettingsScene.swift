@@ -101,7 +101,7 @@ private struct DevicesPane: View {
     var body: some View {
         let devices = unifiedDevices()
         let mouse = devices.first {
-            guard case .hid(let fp) = $0 else { return false }
+            guard case .hid(let fp, _) = $0 else { return false }
             return viewModel.selectedDevice?.matchesAttachment(fp) == true
         }
         let current = devices.first { $0.id == browsedDeviceID } ?? mouse ?? devices.first
@@ -111,7 +111,7 @@ private struct DevicesPane: View {
                 get: { current?.id },
                 set: { id in
                     guard let device = devices.first(where: { $0.id == id }) else { return }
-                    if case .hid(let fp) = device, viewModel.registry.supportsMouseControls(fp) {
+                    if case .hid(let fp, _) = device, viewModel.registry.supportsMouseControls(fp) {
                         browsedDeviceID = nil
                         if viewModel.selectedDevice?.matchesAttachment(fp) != true {
                             Task { await viewModel.setActiveDevice(fp) }
@@ -213,11 +213,11 @@ private struct DevicesPane: View {
 
     private func subtitle(for device: ConfigurableDevice) -> String? {
         switch device {
-        case .hid(let fp):
+        case .hid(let fp, _):
             let connection = fp.isPulsefireHasteWireless
                 ? (fp.isWiredPulsefireHaste ? "USB cable" : "Wireless receiver")
                 : nil
-            guard let port = fp.locationID, viewModel.availableDevices.contains(where: {
+            guard let port = fp.locationID, viewModel.configurableDevices.contains(where: {
                 $0.product == fp.product && $0.locationID != fp.locationID
                     && (!fp.isPulsefireHasteWireless || $0.productID == fp.productID)
             }) else { return connection }
@@ -235,7 +235,7 @@ private struct DevicesPane: View {
     private func detail(for device: ConfigurableDevice?) -> some View {
         if let device {
             switch device {
-            case .hid(let fp):
+            case .hid(let fp, _):
                 HIDDeviceDetail(
                     fingerprint: fp,
                     viewModel: viewModel,
@@ -272,7 +272,7 @@ private struct DevicesPane: View {
         let mics = viewModel.microphones.map { ConfigurableDevice.microphone($0) }
         let micNames = Set(viewModel.microphones.map { $0.displayName.lowercased() })
 
-        let hids = viewModel.availableDevices.compactMap { fp -> ConfigurableDevice? in
+        let hids = viewModel.configurableDevices.compactMap { fp -> ConfigurableDevice? in
             // Drop the HID interface if a microphone with the same product
             // name is already in the list — same physical device, different
             // bus.
@@ -280,7 +280,7 @@ private struct DevicesPane: View {
             if !lower.isEmpty, micNames.contains(where: { $0.contains(lower) || lower.contains($0) }) {
                 return nil
             }
-            return .hid(fp)
+            return .hid(fp, hasteID: viewModel.hasteDeviceIDs[fp.attachmentKey])
         }
 
         return mics + hids

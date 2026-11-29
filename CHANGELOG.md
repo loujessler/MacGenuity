@@ -4,6 +4,10 @@ All notable changes to MacGenuity are documented in this file.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.0.6] — 2026-11-29
+
+- Settings shows one row for a Pulsefire Haste Wireless and labels its current connection. MacGenuity checks the mouse's internal identifier to distinguish different mice of the same model.
+
 ## [1.0.5] — 2026-11-29
 
 - The menu bar shows battery percentage inside a compact ring. A small bolt marks charging, and the percentage can be hidden in Settings.

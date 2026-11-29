@@ -34,9 +34,10 @@ final class DeviceViewModel: ObservableObject {
     @Published private(set) var quadCast2SControlMessage: String?
     @Published private(set) var accessState: HIDAccessState = .unknown
     @Published private(set) var activeProfile: ActiveProfileSnapshot?
-    /// One representative interface per attached receiver.
-    /// Populated on every refresh so the device-picker stays current.
+    /// Representative HID attachments, including idle receivers shown in Diagnostics.
     @Published private(set) var availableDevices: [DeviceFingerprint] = []
+    @Published private(set) var configurableDevices: [DeviceFingerprint] = []
+    @Published private(set) var hasteDeviceIDs: [String: Data] = [:]
 
     /// The mouse currently targeted for control, including while connecting.
     @Published private(set) var selectedDevice: DeviceFingerprint?
@@ -75,6 +76,7 @@ final class DeviceViewModel: ObservableObject {
     /// Last fingerprint we've seen connected. Used to detect device-switch
     /// events and reload per-device state.
     private var lastFingerprintKey: String?
+    private var observedHasteIDs: [String: Data] = [:]
     private var selectionGeneration: UInt64 = 0
     private var lightingGeneration: UInt64 = 0
     private var isRefreshing = false
@@ -238,24 +240,34 @@ final class DeviceViewModel: ObservableObject {
         // Enumeration can block in IOKit; run it on the service actor.
         let devices = await deviceService.availableDevices()
         guard generation == selectionGeneration else { return }
-        let previousDevices = availableDevices
-        if devices != previousDevices {
+        let haste = devices.filter { $0.isPulsefireHasteWireless && registry.supportsMouseControls($0) }
+        var connections: [String: HasteConnection] = [:]
+        for device in haste {
+            connections[device.attachmentKey] = await deviceService.hasteConnection(for: device)
+            guard generation == selectionGeneration else { return }
+        }
+        let previousHasteID = selectedDevice.flatMap { hasteDeviceIDs[$0.attachmentKey] }
+        let (selectable, identifiers) = devicesForConfiguration(from: devices, haste: haste, connections: connections)
+        if devices != availableDevices {
             deviceStates.setConnectedDevices(devices)
             availableDevices = devices
         }
+        if identifiers != hasteDeviceIDs { hasteDeviceIDs = identifiers }
+        if selectable != configurableDevices { configurableDevices = selectable }
 
-        let currentMouse = devices.first { selectedDevice?.matchesAttachment($0) == true }
-            ?? devices.first { $0.stableKey == selectedDeviceKey }
-        var mouse = currentMouse ?? devices.first(where: registry.supportsMouseControls)
-        if let candidate = mouse, candidate.isPulsefireHasteWireless, !candidate.isWiredPulsefireHaste {
-            let hasteDevices = devices.filter { $0.isPulsefireHasteWireless && registry.supportsMouseControls($0) }
-            // The receiver stays attached while the mouse switches to the cable.
-            // Preserve a receiver selected manually with the cable already present.
-            if hasteDevices.count == 2, let cable = hasteDevices.first(where: \.isWiredPulsefireHaste),
-               currentMouse == nil || !previousDevices.contains(where: { cable.matchesAttachment($0) }) {
-                mouse = cable
+        var mouse = selectable.first { selectedDevice?.matchesAttachment($0) == true }
+            ?? selectable.first { $0.stableKey == selectedDeviceKey }
+        if mouse == nil, let previousHasteID {
+            mouse = selectable.first { identifiers[$0.attachmentKey] == previousHasteID }
+        }
+        if mouse == nil, let selectedDevice, selectedDevice.isPulsefireHasteWireless {
+            let hasteDevices = selectable.filter { $0.isPulsefireHasteWireless && registry.supportsMouseControls($0) }
+            if hasteDevices.count == 1, let alternate = hasteDevices.first,
+               selectedDevice.isWiredPulsefireHaste != alternate.isWiredPulsefireHaste {
+                mouse = alternate
             }
         }
+        mouse = mouse ?? selectable.first(where: registry.supportsMouseControls)
         if mouse != selectedDevice {
             beginSelection(mouse)
             generation = selectionGeneration
@@ -384,6 +396,35 @@ final class DeviceViewModel: ObservableObject {
             self.status = .error(error.localizedDescription)
             self.lastError = error.localizedDescription
         }
+    }
+
+    private func devicesForConfiguration(from devices: [DeviceFingerprint], haste: [DeviceFingerprint],
+                                         connections: [String: HasteConnection]) -> ([DeviceFingerprint], [String: Data]) {
+        let attached = Set(haste.map(\.attachmentKey))
+        observedHasteIDs = observedHasteIDs.filter { attached.contains($0.key) }
+        var identifiers: [String: Data] = [:]
+        for device in haste {
+            let key = device.attachmentKey
+            let connection = connections[key]
+            if let identifier = connection?.identifier { observedHasteIDs[key] = identifier }
+            // An idle receiver cannot forward the identifier read. Reuse its last reply while it stays attached.
+            if connection?.identifier != nil || connection?.isLinked == false || device.isWiredPulsefireHaste {
+                identifiers[key] = observedHasteIDs[key]
+            }
+        }
+
+        let wiredIDs = Set(haste.filter(\.isWiredPulsefireHaste).compactMap { identifiers[$0.attachmentKey] })
+        let hiddenReceivers = haste.filter { device in
+            guard !device.isWiredPulsefireHaste else { return false }
+            let key = device.attachmentKey
+            if let identifier = identifiers[key] { return wiredIDs.contains(identifier) }
+            // On first launch, an unlinked receiver has no mouse to list alongside a responding cable.
+            return haste.count == 2 && !wiredIDs.isEmpty && connections[key]?.isLinked == false
+        }
+        let selectable = devices.filter { !hiddenReceivers.contains($0) }
+        let groups = Dictionary(grouping: selectable.compactMap { identifiers[$0.attachmentKey] }, by: { $0 })
+        let uniqueIDs = identifiers.filter { groups[$0.value]?.count == 1 }
+        return (selectable, uniqueIDs)
     }
 
     private func cancelLightingTasks() {

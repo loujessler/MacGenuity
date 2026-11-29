@@ -56,6 +56,15 @@ enum RegressionTests {
         precondition((try? PulsefireHasteProfile.parseDPI(dpiReport)) == nil)
         testInputReports()
 
+        let identifier = Data([2, 2, 1, 2, 3, 4, 1, 0])
+        let identifierReport = Data([0x57, 0x13, 0x01, 8]) + identifier + Data(count: 52)
+        let parsedIdentifier = try PulsefireHasteProfile.parseIdentifier(identifierReport)
+        precondition(parsedIdentifier == identifier)
+        precondition(PulsefireHasteProfile.identifierRequest.bytes.prefix(4) == Data([0x57, 0x13, 0x01, 0]))
+        for invalid in [Data(identifierReport.prefix(11)), Data([0x57, 0x13, 0x01, 2, 0xEC, 0xAC]) + Data(count: 58)] {
+            precondition((try? PulsefireHasteProfile.parseIdentifier(invalid)) == nil)
+        }
+
         var emptyBattery = Data(repeating: 0, count: 64)
         emptyBattery[0] = 0x51
         emptyBattery[3] = 9

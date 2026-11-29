@@ -15,6 +15,11 @@ struct DeviceSnapshot {
     var wheelColour: WheelColour?
 }
 
+struct HasteConnection {
+    let identifier: Data?
+    let isLinked: Bool?
+}
+
 protocol DeviceService: AnyObject {
     func currentAccessState() -> HIDAccessState
     func requestAccess() async -> HIDAccessState
@@ -43,6 +48,8 @@ protocol DeviceService: AnyObject {
 
     /// Returns a representative interface for each attached receiver.
     func availableDevices() async -> [DeviceFingerprint]
+
+    func hasteConnection(for fingerprint: DeviceFingerprint) async -> HasteConnection?
 
     /// Forces the service to use the device with the given fingerprint.
     /// Closes the current transport, stores the user preference, and the
