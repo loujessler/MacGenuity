@@ -22,7 +22,7 @@
 
 1. Download the universal DMG from the [latest release](https://github.com/loujessler/MacGenuity/releases/latest).
 2. Open the image, drag **MacGenuity** to **Applications**, then launch the installed app.
-3. Click the battery or HyperX icon in the menu bar. Open **Settings → Devices** to configure a peripheral.
+3. Click the battery ring or HyperX icon in the menu bar. Open **Settings → Devices** to configure a peripheral.
 
 **Already on 0.4.0 or later?** Open **Check for Updates…** in the menu, or use **Settings → General → Check for Updates…**. In 1.0 the menu command lives under **More (•••)**. Sparkle verifies the signed feed and download. Automatic checks and installation are configurable in General. Earlier versions need one manual DMG upgrade.
 
@@ -31,7 +31,7 @@
 
 Public builds use an ad-hoc signature and ship without Apple notarization. Each release includes a <code>SHA256SUMS</code> file. Download it alongside the DMG and run <code>shasum -a 256 -c SHA256SUMS</code> in the download directory. If Gatekeeper blocks the verified app, use <strong>System Settings → Privacy &amp; Security → Open Anyway</strong> when macOS offers it.
 
-MacGenuity opens the Haste receiver's vendor-defined USB interface directly. If macOS requires Input Monitoring for a device, the app offers <strong>Open System Settings…</strong> and <strong>Relaunch</strong>. With an ad-hoc build, an update can require granting access again. A stale entry can be reset under <strong>Already enabled?</strong> in the permission window. Microphone levels use CoreAudio.
+MacGenuity opens the Haste cable or receiver's vendor-defined USB interface directly. If macOS requires Input Monitoring for a device, the app offers <strong>Open System Settings…</strong> and <strong>Relaunch</strong>. With an ad-hoc build, an update can require granting access again. A stale entry can be reset under <strong>Already enabled?</strong> in the permission window. Microphone levels use CoreAudio.
 
 </details>
 
@@ -44,7 +44,7 @@ MacGenuity opens the Haste receiver's vendor-defined USB interface directly. If 
 | Microphone mute state and a switch when the device supports it | Input level, default input and device properties |
 | A sleeping receiver prompts you to wake the mouse | Firmware, USB IDs and last battery reading |
 
-Opening the menu refreshes the original Haste Wireless from the receiver. A physical DPI-button change is reflected on the next read. Single-colour effects have a swatch and hex value. A cycling palette shows **Multicolour**, and zero brightness shows **Off**.
+The battery ring shows the percentage and a small bolt while charging. Opening the menu refreshes the original Haste Wireless over the active connection. A physical DPI-button change is reflected on the next read. Single-colour effects have a swatch and hex value. A cycling palette shows **Multicolour**, and zero brightness shows **Off**.
 
 If Google Meet reports that your SoloCast is muted while people can hear you, look for **macOS muted** next to the microphone. Choose **Unmute in macOS** when you want that input available to calls. Opening MacGenuity or installing an update leaves the mute setting alone.
 
@@ -52,7 +52,7 @@ If Google Meet reports that your SoloCast is muted while people can hear you, lo
 
 | Device | Available controls | Verification |
 | --- | --- | --- |
-| **Pulsefire Haste Wireless** (PF002) | Battery, wheel lighting, active DPI, five editable levels, button assignments and firmware | USB receiver `03F0:028E` tested on hardware. Cable `03F0:048E` uses the same control protocol. |
+| **Pulsefire Haste Wireless** (PF002) | Battery, wheel lighting, active DPI, five editable levels, button assignments and firmware | USB receiver `03F0:028E` and cable `03F0:048E` tested on hardware. MacGenuity selects the cable automatically when one receiver and one cable are present. |
 | **Pulsefire Haste 2 Wireless** | Battery monitoring through receiver `03F0:0F98` | Numbered HID reports checked against two independent clients and covered by packet tests. Hardware confirmation is still open. |
 | **SoloCast** | Hardware mute switch on the supported USB revision, input level, sample rate and default-input status. Other revisions use the touch sensor. | On `03F0:078B` revision `4112`, the USB mute state was read directly while CoreAudio reported a different value. |
 | **QuadCast 2 S** | Per-LED colour, spatial effects, 108-LED painter, 32-frame animation editor and return to firmware animation | Captured USB descriptors, 12 × 9 lamp geometry and dedicated protocol and renderer tests. |

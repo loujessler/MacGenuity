@@ -4,6 +4,11 @@ All notable changes to MacGenuity are documented in this file.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.0.5] — 2026-11-29
+
+- The menu bar shows battery percentage inside a compact ring. A small bolt marks charging, and the percentage can be hidden in Settings.
+- The original Pulsefire Haste Wireless switches to the USB cable when the corresponding receiver is still plugged in. Settings labels the cable and wireless receiver separately.
+
 ## [1.0.4] — 2026-11-24
 
 - Fixed a SoloCast mute mismatch that could make Google Meet report a muted system input while the microphone was transmitting. On the HP SoloCast `03F0:078B` revision `4112`, the menu and Settings use the microphone’s USB mute control. Other SoloCast revisions use the touch sensor.

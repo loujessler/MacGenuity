@@ -18,7 +18,7 @@ struct MenuBarLabel: View {
             Image(systemName: "lock.shield")
         } else if let battery = viewModel.battery, viewModel.status != .disconnected {
             let label = "Battery \(battery.percent)%" + (battery.isCharging ? ", charging" : "")
-            Image(nsImage: Self.batteryImage(percent: battery.percent, showPercent: settings.showBatteryPercent))
+            Image(nsImage: Self.batteryImage(battery, showPercent: settings.showBatteryPercent))
                 .accessibilityLabel(label)
                 .help(label)
         } else {
@@ -26,7 +26,8 @@ struct MenuBarLabel: View {
         }
     }
 
-    private static func batteryImage(percent: Int, showPercent: Bool) -> NSImage {
+    private static func batteryImage(_ battery: BatteryState, showPercent: Bool) -> NSImage {
+        let percent = battery.percent
         // MenuBarExtra renders a template image and applies the system tint.
         let image = NSImage(size: NSSize(width: 20, height: 20), flipped: false) { rect in
             let ringRect = rect.insetBy(dx: 1.25, dy: 1.25)
@@ -45,6 +46,12 @@ struct MenuBarLabel: View {
                 progress.lineWidth = ring.lineWidth
                 progress.lineCapStyle = .round
                 progress.stroke()
+            }
+
+            if battery.isCharging, let bolt = NSImage(systemSymbolName: "bolt.fill", accessibilityDescription: nil) {
+                let badge = NSRect(x: rect.maxX - 6, y: rect.maxY - 7, width: 6, height: 7)
+                badge.insetBy(dx: -0.5, dy: -0.5).fill(using: .clear)
+                bolt.draw(in: badge)
             }
 
             if showPercent {
