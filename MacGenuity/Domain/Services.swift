@@ -95,7 +95,7 @@ protocol AudioService: AnyObject {
     /// has no software volume (in which case the user has to use the
     /// hardware gain dial).
     @discardableResult
-    func setMicrophoneVolume(_ scalar: Float, deviceID: UInt32) -> Bool
+    func setMicrophoneVolume(_ scalar: Float, for mic: MicrophoneInfo) -> Bool
 }
 
 protocol QuadCast2SService: AnyObject {

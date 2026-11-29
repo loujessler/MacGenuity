@@ -88,9 +88,13 @@ private final class FakeAudioService: AudioService {
         uid: "test-solocast", sampleRate: 96_000, inputStreamCount: 1,
         volumePercent: 75, isMuted: false, isDefaultInput: true,
         canSetMute: true, canSetVolume: true)]
-    func connectedMicrophones() -> [MicrophoneInfo] { microphones }
+    func connectedMicrophones() -> [MicrophoneInfo] {
+        precondition(!Thread.isMainThread, "Device discovery must not stall the settings window")
+        return microphones
+    }
     func soloCastHardwareMute(for uid: String) -> Bool? {
-        microphones.first { $0.uid == uid }?.hardwareMuted
+        precondition(!Thread.isMainThread, "Polling USB mute must leave the main thread available for input")
+        return microphones.first { $0.uid == uid }?.hardwareMuted
     }
     func applyMicrophoneMute(_ action: MicrophoneMuteAction, for mic: MicrophoneInfo) -> Bool {
         muteWrites.append((mic.id, action))
@@ -103,7 +107,7 @@ private final class FakeAudioService: AudioService {
         }
         return true
     }
-    func setMicrophoneVolume(_ scalar: Float, deviceID: UInt32) -> Bool { true }
+    func setMicrophoneVolume(_ scalar: Float, for mic: MicrophoneInfo) -> Bool { true }
 }
 
 private final class FakeQuadCastService: QuadCast2SService {
@@ -128,9 +132,9 @@ enum ViewModelTests {
         precondition(audio.muteWrites.isEmpty, "Discovery, startup and refresh must only read mute")
         for systemMute in [false, nil] as [Bool?] {
             audio.microphones[0].isMuted = systemMute
-            model.applyMicrophoneMute(.system(true), for: solo)
-            model.applyMicrophoneMute(.system(false), for: solo)
-            model.applyMicrophoneMute(.soloCastHardware(true), for: solo)
+            await model.applyMicrophoneMute(.system(true), for: solo)
+            await model.applyMicrophoneMute(.system(false), for: solo)
+            await model.applyMicrophoneMute(.soloCastHardware(true), for: solo)
             precondition(model.microphones[0].muteStatus == "Touch sensor" && audio.muteWrites.isEmpty)
         }
 
@@ -139,37 +143,37 @@ enum ViewModelTests {
         NotificationCenter.default.post(name: .microphoneStateChanged, object: nil)
         try await waitUntil { model.microphones[0].needsSystemUnmute }
         precondition(model.microphones[0].muteStatus == "macOS muted")
-        model.applyMicrophoneMute(.system(true), for: solo)
-        model.applyMicrophoneMute(.soloCastHardware(false), for: solo)
+        await model.applyMicrophoneMute(.system(true), for: solo)
+        await model.applyMicrophoneMute(.soloCastHardware(false), for: solo)
         audio.microphones[0].canSetMute = false
-        model.applyMicrophoneMute(.system(false), for: solo)
+        await model.applyMicrophoneMute(.system(false), for: solo)
         precondition(audio.muteWrites.isEmpty, "A stale or read-only system mute must never be cleared implicitly")
 
         audio.microphones[0].canSetMute = true
         audio.acceptsMute = false
-        model.applyMicrophoneMute(.system(false), for: solo)
+        await model.applyMicrophoneMute(.system(false), for: solo)
         precondition(model.microphoneMessages[solo.id] != nil && model.microphones[0].isMuted == true)
         audio.acceptsMute = true
         audio.appliesMute = false
-        model.applyMicrophoneMute(.system(false), for: solo)
+        await model.applyMicrophoneMute(.system(false), for: solo)
         precondition(model.microphoneMessages[solo.id] != nil, "An accepted write alone cannot confirm an unmute")
         audio.appliesMute = true
         audio.reportsSystemMute = false
-        model.applyMicrophoneMute(.system(false), for: solo)
+        await model.applyMicrophoneMute(.system(false), for: solo)
         precondition(model.microphones[0].isMuted == nil && model.microphoneMessages[solo.id] != nil)
         audio.microphones[0].isMuted = true
         audio.reportsSystemMute = true
-        model.applyMicrophoneMute(.system(false), for: solo)
+        await model.applyMicrophoneMute(.system(false), for: solo)
         precondition(model.microphones[0].isMuted == false && model.microphones[0].muteStatus == "Mic on")
         precondition(model.microphoneMessages[solo.id] == nil && audio.microphones[1] == other)
         precondition(audio.muteWrites.allSatisfy { $0.id == solo.id && $0.action == .system(false) })
 
-        model.applyMicrophoneMute(.soloCastHardware(true), for: solo)
+        await model.applyMicrophoneMute(.soloCastHardware(true), for: solo)
         precondition(model.microphones[0].muteStatus == "Muted" && model.microphones[0].isMuted == false)
-        model.applyMicrophoneMute(.soloCastHardware(false), for: solo)
+        await model.applyMicrophoneMute(.soloCastHardware(false), for: solo)
         precondition(model.microphones[0].hardwareMuted == false && model.microphoneMessages[solo.id] == nil)
         audio.appliesMute = false
-        model.applyMicrophoneMute(.soloCastHardware(true), for: solo)
+        await model.applyMicrophoneMute(.soloCastHardware(true), for: solo)
         precondition(model.microphoneMessages[solo.id] != nil)
         audio.appliesMute = true
         let visible = model.microphones[0]
@@ -181,11 +185,11 @@ enum ViewModelTests {
         await watcher.value
         precondition(model.microphones[0].isMuted == false && audio.muteWrites.count == writesBeforeTap)
 
-        model.applyMicrophoneMute(.system(true), for: other)
+        await model.applyMicrophoneMute(.system(true), for: other)
         precondition(audio.muteWrites.last?.id == other.id && audio.microphones[1].isMuted == true)
         let count = audio.muteWrites.count
         audio.microphones.removeFirst()
-        model.applyMicrophoneMute(.system(false), for: solo)
+        await model.applyMicrophoneMute(.system(false), for: solo)
         precondition(audio.muteWrites.count == count, "A disconnected microphone cannot change another input")
         precondition(SoloCastMute.locationID(for: "AppleUSBAudioEngine:HP, Inc:HyperX SoloCast:111000:1") == 0x111000)
         for uid in ["test-solocast", "AppleUSBAudioEngine:HP, Inc:HyperX SoloCast:serial:1",

@@ -48,7 +48,7 @@ final class DeviceViewModel: ObservableObject {
 
     let registry: ProfileRegistry
     let deviceService: DeviceService
-    let audioService: AudioService
+    private let microphoneIO: MicrophoneIO
     let quadCast2SService: QuadCast2SService
     let history: BatteryHistory
     let presetStore: PresetStore
@@ -67,6 +67,7 @@ final class DeviceViewModel: ObservableObject {
     private var lightingSaveTask: Task<Void, Never>?
     private var lightingWriteInFlight = false
     private var microphoneObserver: NSObjectProtocol?
+    private var microphoneReadRevision: UInt64 = 0
     /// Restores the previous lighting state after a DPI profile colour flash.
     /// Cancellable so rapid radio clicks coalesce into one final restore.
     private var dpiPreviewRestoreTask: Task<Void, Never>?
@@ -95,7 +96,7 @@ final class DeviceViewModel: ObservableObject {
     {
         self.registry = registry
         self.deviceService = deviceService ?? HyperXDeviceService(registry: registry)
-        self.audioService = audioService ?? CoreAudioMicrophoneService()
+        self.microphoneIO = MicrophoneIO(audioService ?? CoreAudioMicrophoneService())
         self.quadCast2SService = quadCast2SService ?? QuadCast2SHardwareService()
         self.history = history ?? BatteryHistory()
         self.presetStore = presetStore ?? PresetStore()
@@ -112,7 +113,7 @@ final class DeviceViewModel: ObservableObject {
             queue: .main
         ) { [weak self] _ in
             Task { @MainActor in
-                self?.refreshMicrophones()
+                await self?.refreshMicrophones()
             }
         }
     }
@@ -223,20 +224,27 @@ final class DeviceViewModel: ObservableObject {
         } while refreshPending && !Task.isCancelled
     }
 
-    private func refreshMicrophones() {
-        let connected = audioService.connectedMicrophones()
-        guard microphones != connected else { return }
+    private func refreshMicrophones() async {
+        publishMicrophones(await microphoneIO.snapshot())
+    }
+
+    @discardableResult
+    private func publishMicrophones(_ snapshot: MicrophoneIO.Snapshot) -> Bool {
+        guard snapshot.revision > microphoneReadRevision else { return false }
+        microphoneReadRevision = snapshot.revision
+        let connected = snapshot.devices
+        guard microphones != connected else { return true }
         microphoneMessages = microphoneMessages.filter { id, _ in
             guard let previous = microphones.first(where: { $0.id == id }) else { return false }
             return connected.contains(previous)
         }
         microphones = connected
+        return true
     }
 
     private func refreshOnce() async {
         var generation = selectionGeneration
-        refreshMicrophones()
-        let mics = microphones
+        async let audioRefresh: Void = refreshMicrophones()
         // Enumeration can block in IOKit; run it on the service actor.
         let devices = await deviceService.availableDevices()
         guard generation == selectionGeneration else { return }
@@ -281,7 +289,9 @@ final class DeviceViewModel: ObservableObject {
         // non-keyboard HID interfaces. They remain accessible when macOS
         // denies Input Monitoring to the generic mouse/keyboard transport,
         // so refresh them before applying that transport's permission gate.
-        if mics.contains(where: { $0.isQuadCast2S }) {
+        await audioRefresh
+        guard generation == selectionGeneration else { return }
+        if microphones.contains(where: { $0.isQuadCast2S }) {
             await refreshQuadCast2S()
         } else {
             quadCast2SState = .disconnected
@@ -616,13 +626,9 @@ final class DeviceViewModel: ObservableObject {
 
     // MARK: - Microphones
 
-    func applyMicrophoneMute(_ action: MicrophoneMuteAction, for mic: MicrophoneInfo) {
-        refreshMicrophones()
-        guard let current = microphones.first(where: { $0.id == mic.id && $0.uid == mic.uid }),
-              current.allows(action) else { return }
-        let accepted = audioService.applyMicrophoneMute(action, for: current)
-        refreshMicrophones()
-        guard let updated = microphones.first(where: { $0.id == mic.id && $0.uid == mic.uid }) else { return }
+    func applyMicrophoneMute(_ action: MicrophoneMuteAction, for mic: MicrophoneInfo) async {
+        let (accepted, snapshot) = await microphoneIO.applyMute(action, for: mic)
+        guard publishMicrophones(snapshot), let accepted, let updated = microphones.first(where: { $0.id == mic.id && $0.uid == mic.uid }) else { return }
         switch action {
         case .system(let muted):
             microphoneMessages[mic.id] = accepted && updated.isMuted == muted
@@ -636,13 +642,15 @@ final class DeviceViewModel: ObservableObject {
     func observeSoloCastMute(for mic: MicrophoneInfo) async {
         guard mic.hardwareMuted != nil else { return }
         while !Task.isCancelled {
-            guard let index = microphones.firstIndex(where: { $0.id == mic.id && $0.uid == mic.uid }) else { return }
-            let muted = audioService.soloCastHardwareMute(for: mic.uid)
-            if microphones[index].hardwareMuted != muted {
+            let revision = microphoneReadRevision
+            let muted = await microphoneIO.hardwareMute(for: mic.uid)
+            guard !Task.isCancelled,
+                  let index = microphones.firstIndex(where: { $0.id == mic.id && $0.uid == mic.uid }) else { return }
+            if revision == microphoneReadRevision, microphones[index].hardwareMuted != muted {
                 microphones[index].hardwareMuted = muted
                 microphoneMessages[mic.id] = nil
             }
-            guard muted != nil else { return }
+            guard microphones[index].hardwareMuted != nil else { return }
             do { try await Task.sleep(nanoseconds: 1_000_000_000) } catch { return }
         }
     }
@@ -652,9 +660,9 @@ final class DeviceViewModel: ObservableObject {
     /// gain dial — in that case `ok == false` and we surface a note.
     func setMicrophoneVolume(_ percent: Int, for mic: MicrophoneInfo) async {
         let scalar = Float(max(0, min(100, percent))) / 100.0
-        let ok = audioService.setMicrophoneVolume(scalar, deviceID: mic.id)
+        let (ok, snapshot) = await microphoneIO.setVolume(scalar, for: mic)
+        guard publishMicrophones(snapshot), microphones.contains(where: { $0.id == mic.id && $0.uid == mic.uid }) else { return }
         microphoneMessages[mic.id] = ok ? nil : "Input volume cannot be changed through CoreAudio"
-        refreshMicrophones()
     }
 
     func quadCast2SLightingPreference(
@@ -897,5 +905,38 @@ final class DeviceViewModel: ObservableObject {
                 try? await Task.sleep(nanoseconds: 1_000_000_000)
             }
         }
+    }
+}
+
+/// Serializes synchronous CoreAudio and USB calls away from AppKit.
+private actor MicrophoneIO {
+    struct Snapshot {
+        let revision: UInt64
+        let devices: [MicrophoneInfo]
+    }
+
+    private let service: AudioService
+    private var revision: UInt64 = 0
+
+    init(_ service: AudioService) { self.service = service }
+
+    func snapshot() -> Snapshot {
+        revision &+= 1
+        return Snapshot(revision: revision, devices: service.connectedMicrophones())
+    }
+
+    func hardwareMute(for uid: String) -> Bool? { service.soloCastHardwareMute(for: uid) }
+
+    func applyMute(_ action: MicrophoneMuteAction, for mic: MicrophoneInfo) -> (Bool?, Snapshot) {
+        let before = snapshot()
+        guard let current = before.devices.first(where: { $0.id == mic.id && $0.uid == mic.uid }),
+              current.allows(action) else { return (nil, before) }
+        let accepted = service.applyMicrophoneMute(action, for: current)
+        return (accepted, snapshot())
+    }
+
+    func setVolume(_ scalar: Float, for mic: MicrophoneInfo) -> (Bool, Snapshot) {
+        let written = service.setMicrophoneVolume(scalar, for: mic)
+        return (written, snapshot())
     }
 }

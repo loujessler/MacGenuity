@@ -44,10 +44,6 @@ final class CoreAudioMicrophoneService: AudioService {
 
     init(logger: LoggerType = FileLogger.shared) {
         self.logger = logger
-        installDeviceListListener()
-        installDefaultInputListener()
-        // Install per-device listeners for whatever's already attached.
-        refreshDeviceListeners()
     }
 
     deinit {
@@ -55,6 +51,8 @@ final class CoreAudioMicrophoneService: AudioService {
     }
 
     func connectedMicrophones() -> [MicrophoneInfo] {
+        if deviceListListener == nil { installDeviceListListener() }
+        if defaultInputListener == nil { installDefaultInputListener() }
         let devices = allAudioDevices()
         let defaultInput = defaultInputDevice()
 
@@ -89,6 +87,7 @@ final class CoreAudioMicrophoneService: AudioService {
             )
         }
 
+        refreshDeviceListeners(for: Set(microphones.map(\.id)))
         logger.debug(.audio, "found \(microphones.count) HyperX input device(s)")
         for mic in microphones {
             logger.debug(.audio, "name='\(mic.name)' streams=\(mic.inputStreamCount) sampleRate=\(mic.sampleRate ?? 0) muted=\(mic.isMuted.map(String.init) ?? "?") default=\(mic.isDefaultInput)")
@@ -123,9 +122,7 @@ final class CoreAudioMicrophoneService: AudioService {
             mElement: kAudioObjectPropertyElementMain
         )
         let block: AudioObjectPropertyListenerBlock = { [weak self] _, _ in
-            guard let self else { return }
-            self.refreshDeviceListeners()
-            self.postChange()
+            self?.postChange()
         }
         let result = AudioObjectAddPropertyListenerBlock(
             AudioObjectID(kAudioObjectSystemObject),
@@ -143,8 +140,7 @@ final class CoreAudioMicrophoneService: AudioService {
 
     /// Diff `trackedDevices` against the currently-attached HyperX mics
     /// and add/remove per-device listeners accordingly.
-    private func refreshDeviceListeners() {
-        let current = Set(connectedMicrophones().map { $0.id })
+    private func refreshDeviceListeners(for current: Set<AudioObjectID>) {
         let tracked = Set(deviceListeners.keys)
 
         for id in tracked.subtracting(current) {
@@ -282,7 +278,9 @@ final class CoreAudioMicrophoneService: AudioService {
     }
 
     @discardableResult
-    func setMicrophoneVolume(_ scalar: Float, deviceID: UInt32) -> Bool {
+    func setMicrophoneVolume(_ scalar: Float, for mic: MicrophoneInfo) -> Bool {
+        let deviceID = mic.id
+        guard !mic.uid.isEmpty, stringProperty(kAudioDevicePropertyDeviceUID, for: deviceID) == mic.uid else { return false }
         let clamped = max(0, min(1, scalar))
         let written = writeInputScalar(kAudioDevicePropertyVolumeScalar,
                                        value: clamped, for: deviceID)

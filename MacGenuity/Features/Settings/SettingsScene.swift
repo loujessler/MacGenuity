@@ -15,18 +15,21 @@ struct SettingsScene: View {
     @ObservedObject var presetStore: PresetStore
 
     var body: some View {
-        TabView {
-            DevicesPane(viewModel: viewModel, presetStore: presetStore)
-                .tabItem { Label("Devices", systemImage: "computermouse") }
+        // The viewport determines the window size. Expanding an editor only changes its scroll content.
+        GeometryReader { _ in
+            TabView {
+                DevicesPane(viewModel: viewModel, presetStore: presetStore)
+                    .tabItem { Label("Devices", systemImage: "computermouse") }
 
-            GeneralPane(settings: settings)
-                .tabItem { Label("General", systemImage: "gearshape") }
+                GeneralPane(settings: settings)
+                    .tabItem { Label("General", systemImage: "gearshape") }
 
-            AboutPane()
-                .tabItem { Label("About", systemImage: "info.circle") }
+                AboutPane()
+                    .tabItem { Label("About", systemImage: "info.circle") }
+            }
         }
         .tint(DeviceTheme.controlTint)
-        .frame(minWidth: 760, minHeight: 540)
+        .frame(minWidth: 760, idealWidth: 840, minHeight: 540, idealHeight: 640)
         .background(DeviceTheme.background)
     }
 }
@@ -337,19 +340,13 @@ private struct HIDDeviceDetail: View {
                             .font(.callout).foregroundStyle(.secondary)
                     }
                     if active.capabilities.contains(.lighting) {
-                        CollapsibleSection(title: "Lighting", systemImage: "lightbulb") {
-                            LightingSection(viewModel: viewModel, presetStore: presetStore)
-                        }
+                        LightingSection(viewModel: viewModel, presetStore: presetStore)
                     }
                     if active.capabilities.contains(.dpiProfiles) {
-                        CollapsibleSection(title: "DPI", systemImage: "scope") {
-                            DPISection(viewModel: viewModel)
-                        }
+                        DPISection(viewModel: viewModel)
                     }
                     if active.capabilities.contains(.buttons) {
-                        CollapsibleSection(title: "Buttons", systemImage: "rectangle.grid.2x2") {
-                            ButtonsSection(viewModel: viewModel)
-                        }
+                        ButtonsSection(viewModel: viewModel)
                     }
                     if active.capabilities.contains(.battery) {
                         CollapsibleSection(title: "Battery history", systemImage: "chart.xyaxis.line") {
@@ -464,14 +461,9 @@ private struct LightingSection: View {
     @State private var hydratedState: DeviceLightingState?
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            modePicker
-            if !onboard || effect != .spectrum { colorEditor }
-            slidersAndOptions
-            applyRow
-            presetsSection
+        CollapsibleSection(title: "Lighting", systemImage: "lightbulb", onFirstExpansion: hydrate) {
+            editor
         }
-        .onAppear { hydrate() }
         .onReceive(NotificationCenter.default.publisher(for: .deviceDidChange)) { _ in
             hydrate()
         }
@@ -486,6 +478,16 @@ private struct LightingSection: View {
             if enabled { scheduleLiveUpdate() } else { streamTask?.cancel() }
         }
         .onDisappear { streamTask?.cancel() }
+    }
+
+    private var editor: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            modePicker
+            if !onboard || effect != .spectrum { colorEditor }
+            slidersAndOptions
+            applyRow
+            presetsSection
+        }
     }
 
     private var modePicker: some View {
@@ -529,7 +531,7 @@ private struct LightingSection: View {
         VStack(alignment: .leading, spacing: 12) {
             HStack(spacing: 8) {
                 Text("Brightness").frame(width: 90, alignment: .leading)
-                Slider(value: $brightness, in: 0...100, step: 1)
+                SettingsSlider(value: $brightness, range: 0...100)
                     .accessibilityLabel("Brightness")
                 Text("\(Int(brightness))%")
                     .frame(width: 40, alignment: .trailing).monospacedDigit()
@@ -538,7 +540,7 @@ private struct LightingSection: View {
             if effect.usesSpeed {
                 HStack(spacing: 8) {
                     Text("Speed").frame(width: 90, alignment: .leading)
-                    Slider(value: $speed, in: 0...100, step: 1)
+                    SettingsSlider(value: $speed, range: 0...100)
                         .accessibilityLabel("Effect speed")
                     Text("\(Int(speed))%")
                         .frame(width: 40, alignment: .trailing).monospacedDigit()
@@ -569,7 +571,7 @@ private struct LightingSection: View {
                     }
                     HStack(spacing: 8) {
                         Text("Colour intensity").frame(width: 100, alignment: .leading)
-                        Slider(value: $opacity, in: 0...255, step: 1)
+                        SettingsSlider(value: $opacity, range: 0...255)
                             .accessibilityLabel("Colour intensity")
                         Text("\(Int((opacity / 255 * 100).rounded()))%")
                             .frame(width: 40, alignment: .trailing).monospacedDigit()
@@ -769,6 +771,15 @@ private struct DPISection: View {
     private var onboard: Bool { viewModel.activeProfile?.fingerprint.isPulsefireHasteWireless == true }
 
     var body: some View {
+        CollapsibleSection(title: "DPI", systemImage: "scope", onFirstExpansion: hydrate) {
+            editor
+        }
+        .onReceive(NotificationCenter.default.publisher(for: .deviceDidChange)) { _ in
+            hydrate()
+        }
+    }
+
+    private var editor: some View {
         VStack(alignment: .leading, spacing: 10) {
             Text("Choose an active level. Enabled levels cycle with the mouse’s DPI button. Apply saves sensitivity and indicator colours.")
                 .font(.system(size: 11))
@@ -779,10 +790,6 @@ private struct DPISection: View {
             if let message = viewModel.dpiMessage {
                 Text(message).font(.caption).foregroundStyle(.secondary)
             }
-        }
-        .onAppear { hydrate() }
-        .onReceive(NotificationCenter.default.publisher(for: .deviceDidChange)) { _ in
-            hydrate()
         }
     }
 
@@ -836,7 +843,7 @@ private struct DPISection: View {
                 .frame(width: 50, alignment: .leading)
                 .foregroundStyle(level.enabled ? .primary : .secondary)
 
-            Slider(value: dpiBinding, in: (onboard ? 200.0 : 50.0)...16_000, step: onboard ? 100 : 50)
+            SettingsSlider(value: dpiBinding, range: (onboard ? 200.0 : 50.0)...16_000, step: onboard ? 100 : 50)
                 .disabled(!level.enabled)
                 .accessibilityLabel("DPI level \(level.index) sensitivity")
                 .accessibilityValue("\(level.dpi) DPI")
@@ -914,6 +921,38 @@ private struct DPISection: View {
 
 }
 
+/// Snap the value without asking SwiftUI to lay out hundreds of discrete steps.
+private struct SettingsSlider: View {
+    @Binding var value: Double
+    let range: ClosedRange<Double>
+    var step: Double = 1
+
+    var body: some View {
+        Slider(value: Binding(get: { value }, set: setValue), in: range)
+            .focusable()
+            .onMoveCommand { direction in
+                switch direction {
+                case .up, .right: setValue(value + step)
+                case .down, .left: setValue(value - step)
+                default: break
+                }
+            }
+            .accessibilityAdjustableAction { direction in
+                switch direction {
+                case .increment: setValue(value + step)
+                case .decrement: setValue(value - step)
+                @unknown default: break
+                }
+            }
+    }
+
+    private func setValue(_ proposed: Double) {
+        let snapped = range.lowerBound + ((proposed - range.lowerBound) / step).rounded() * step
+        let next = min(range.upperBound, max(range.lowerBound, snapped))
+        if next != value { value = next }
+    }
+}
+
 // MARK: - Collapsible section wrapper
 
 /// Generic disclosure container used by every per-device feature pane.
@@ -923,6 +962,7 @@ private struct DPISection: View {
 private struct CollapsibleSection<Content: View>: View {
     let title: String
     let systemImage: String
+    var onFirstExpansion: (() -> Void)? = nil
     @ViewBuilder let content: () -> Content
 
     @State private var isExpanded = false
@@ -935,7 +975,10 @@ private struct CollapsibleSection<Content: View>: View {
                 var transaction = Transaction()
                 transaction.disablesAnimations = true
                 withTransaction(transaction) {
-                    hasExpanded = true
+                    if !hasExpanded {
+                        onFirstExpansion?()
+                        hasExpanded = true
+                    }
                     isExpanded.toggle()
                 }
             } label: {
@@ -958,18 +1001,9 @@ private struct CollapsibleSection<Content: View>: View {
             .buttonStyle(.plain)
             .accessibilityValue(isExpanded ? "Expanded" : "Collapsed")
 
-            // Construct each editor on first use, then retain unsaved edits
-            // while collapsed without animating its entire view hierarchy.
-            if hasExpanded {
-                VStack(spacing: 0) {
-                    Divider().padding(.horizontal, 14)
-                    content().padding(14)
-                }
-                .frame(height: isExpanded ? nil : 0, alignment: .top)
-                .clipped()
-                .opacity(isExpanded ? 1 : 0)
-                .disabled(!isExpanded)
-                .accessibilityHidden(!isExpanded)
+            if isExpanded {
+                Divider().padding(.horizontal, 14)
+                content().padding(14)
             }
         }
         .devicePanel()
@@ -988,6 +1022,15 @@ private struct ButtonsSection: View {
     @State private var applying = false
 
     var body: some View {
+        CollapsibleSection(title: "Buttons", systemImage: "rectangle.grid.2x2", onFirstExpansion: hydrate) {
+            editor
+        }
+        .onReceive(NotificationCenter.default.publisher(for: .deviceDidChange)) { _ in
+            hydrate()
+        }
+    }
+
+    private var editor: some View {
         VStack(alignment: .leading, spacing: 8) {
             Text("Choose an action for each button, then click Apply to save your changes to the mouse.")
                 .font(.system(size: 11))
@@ -999,10 +1042,6 @@ private struct ButtonsSection: View {
             }
 
             footer
-        }
-        .onAppear { hydrate() }
-        .onReceive(NotificationCenter.default.publisher(for: .deviceDidChange)) { _ in
-            hydrate()
         }
     }
 

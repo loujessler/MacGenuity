@@ -10,7 +10,7 @@ struct MicrophoneMuteControls: View {
                 .font(.caption).foregroundStyle(DeviceTheme.caption)
             if microphone.needsSystemUnmute && microphone.canSetMute {
                 Button("Unmute in macOS") {
-                    viewModel.applyMicrophoneMute(.system(false), for: microphone)
+                    Task { await viewModel.applyMicrophoneMute(.system(false), for: microphone) }
                 }
                 .controlSize(.small)
                 .help("Unmute this input for apps that are using it, including active calls.")
@@ -19,7 +19,7 @@ struct MicrophoneMuteControls: View {
                     get: { !muted },
                     set: { live in
                         let action: MicrophoneMuteAction = microphone.isSoloCast ? .soloCastHardware(!live) : .system(!live)
-                        viewModel.applyMicrophoneMute(action, for: microphone)
+                        Task { await viewModel.applyMicrophoneMute(action, for: microphone) }
                     }
                 ))
                 .labelsHidden().toggleStyle(.switch).controlSize(.small)

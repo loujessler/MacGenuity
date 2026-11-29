@@ -4,6 +4,10 @@ All notable changes to MacGenuity are documented in this file.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.0.8] — 2026-11-29
+
+- Mouse settings open faster, including while a microphone is being polled. Collapsed sections preserve draft DPI, lighting and button settings without laying out their controls.
+
 ## [1.0.7] — 2026-11-29
 
 - Unified the app icon and menu bar mark with an original MacGenuity monogram. The compact battery ring is easier to read in both appearances.
