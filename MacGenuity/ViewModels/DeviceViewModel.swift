@@ -238,14 +238,24 @@ final class DeviceViewModel: ObservableObject {
         // Enumeration can block in IOKit; run it on the service actor.
         let devices = await deviceService.availableDevices()
         guard generation == selectionGeneration else { return }
-        if devices != availableDevices {
+        let previousDevices = availableDevices
+        if devices != previousDevices {
             deviceStates.setConnectedDevices(devices)
             availableDevices = devices
         }
 
-        let mouse = devices.first { selectedDevice?.matchesAttachment($0) == true }
+        let currentMouse = devices.first { selectedDevice?.matchesAttachment($0) == true }
             ?? devices.first { $0.stableKey == selectedDeviceKey }
-            ?? devices.first(where: registry.supportsMouseControls)
+        var mouse = currentMouse ?? devices.first(where: registry.supportsMouseControls)
+        if let candidate = mouse, candidate.isPulsefireHasteWireless, !candidate.isWiredPulsefireHaste {
+            let hasteDevices = devices.filter { $0.isPulsefireHasteWireless && registry.supportsMouseControls($0) }
+            // The receiver stays attached while the mouse switches to the cable.
+            // Preserve a receiver selected manually with the cable already present.
+            if hasteDevices.count == 2, let cable = hasteDevices.first(where: \.isWiredPulsefireHaste),
+               currentMouse == nil || !previousDevices.contains(where: { cable.matchesAttachment($0) }) {
+                mouse = cable
+            }
+        }
         if mouse != selectedDevice {
             beginSelection(mouse)
             generation = selectionGeneration

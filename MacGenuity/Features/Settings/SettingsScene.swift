@@ -111,10 +111,13 @@ private struct DevicesPane: View {
                 get: { current?.id },
                 set: { id in
                     guard let device = devices.first(where: { $0.id == id }) else { return }
-                    browsedDeviceID = id
-                    if case .hid(let fp) = device, viewModel.registry.supportsMouseControls(fp),
-                       viewModel.selectedDevice?.matchesAttachment(fp) != true {
-                        Task { await viewModel.setActiveDevice(fp) }
+                    if case .hid(let fp) = device, viewModel.registry.supportsMouseControls(fp) {
+                        browsedDeviceID = nil
+                        if viewModel.selectedDevice?.matchesAttachment(fp) != true {
+                            Task { await viewModel.setActiveDevice(fp) }
+                        }
+                    } else {
+                        browsedDeviceID = id
                     }
                 }
             ))
@@ -211,10 +214,15 @@ private struct DevicesPane: View {
     private func subtitle(for device: ConfigurableDevice) -> String? {
         switch device {
         case .hid(let fp):
+            let connection = fp.isPulsefireHasteWireless
+                ? (fp.isWiredPulsefireHaste ? "USB cable" : "Wireless receiver")
+                : nil
             guard let port = fp.locationID, viewModel.availableDevices.contains(where: {
                 $0.product == fp.product && $0.locationID != fp.locationID
-            }) else { return nil }
-            return String(format: "USB port 0x%08X", port)
+                    && (!fp.isPulsefireHasteWireless || $0.productID == fp.productID)
+            }) else { return connection }
+            let portLabel = String(format: "USB port 0x%08X", port)
+            return connection.map { "\($0) · \(portLabel)" } ?? portLabel
         case .microphone(let mic):
             if mic.isDefaultInput { return "Default input" }
             return mic.muteStatus

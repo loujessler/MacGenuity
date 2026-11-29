@@ -110,6 +110,10 @@ struct DeviceFingerprint: Equatable {
         vendorID == 0x03F0 && (productID == 0x028E || productID == 0x048E)
     }
 
+    var isWiredPulsefireHaste: Bool {
+        isPulsefireHasteWireless && productID == 0x048E
+    }
+
     func matchesAttachment(_ candidate: DeviceFingerprint) -> Bool {
         if let registryEntryID { return registryEntryID == candidate.registryEntryID }
         return stableKey == candidate.stableKey

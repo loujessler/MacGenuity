@@ -299,6 +299,34 @@ enum ViewModelTests {
         service.devices.insert(otherMouse, at: 0)
         await viewModel.refresh()
         precondition(service.selections == startupSelections, "A second mouse must not steal the active connection")
+
+        let cable = DeviceFingerprint(vendorID: fingerprint.vendorID, productID: 0x048E,
+            product: fingerprint.product, usagePage: fingerprint.usagePage, usage: fingerprint.usage,
+            maxInput: 64, maxOutput: 64, maxFeature: 0, registryEntryID: 10, locationID: 456)
+        let devicesBeforeCable = service.devices
+        service.devices.append(cable)
+        await viewModel.refresh()
+        precondition(viewModel.activeProfile?.fingerprint == cable,
+                     "Plugging in the Haste cable must switch from the still-attached receiver")
+        await viewModel.setActiveDevice(fingerprint)
+        precondition(viewModel.activeProfile?.fingerprint == fingerprint,
+                     "An explicit receiver selection must work while the cable is present")
+        service.devices = devicesBeforeCable
+        await viewModel.setActiveDevice(otherMouse)
+        service.devices.append(cable)
+        await viewModel.refresh()
+        precondition(viewModel.activeProfile?.fingerprint == otherMouse,
+                     "A Haste cable must not take over an unrelated mouse selection")
+        service.devices = [fingerprint, cable]
+        await viewModel.setActiveDevice(nil)
+        precondition(viewModel.activeProfile?.fingerprint == cable,
+                     "Automatic selection must prefer the cable when both interfaces are already present")
+        service.devices = [fingerprint]
+        await viewModel.refresh()
+        precondition(viewModel.activeProfile?.fingerprint == fingerprint,
+                     "Unplugging the cable must return to the receiver")
+
+        service.devices = devicesBeforeCable
         service.devices.removeAll { $0 == fingerprint }
         await viewModel.refresh()
         precondition(viewModel.activeProfile?.fingerprint == otherMouse, "Unplugging the active mouse must select the remaining mouse")
