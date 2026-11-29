@@ -16,7 +16,7 @@
 
 ![MacGenuity in dark and light mode, showing a Pulsefire Haste Wireless charging over USB and a muted SoloCast.](docs/menu-preview.png)
 
-<p align="center"><sub>Interface preview from the current development build.</sub></p>
+<p align="center"><sub>MacGenuity 1.0.7</sub></p>
 
 ## What you can do
 
@@ -55,7 +55,7 @@ Grant **Input Monitoring** if MacGenuity asks for it, then relaunch. An ad-hoc u
 <details>
 <summary>Pulsefire Haste Wireless controls</summary>
 
-The development build uses the mouse’s internal ID to recognise the same device over the receiver (`03F0:028E`) and USB cable (`03F0:048E`). Settings shows one row with the active connection. Open the menu to see DPI, charging status and wheel colour. Move the mouse to wake it when the receiver reports it asleep.
+MacGenuity uses the mouse’s internal ID to recognise the same device over the receiver (`03F0:028E`) and USB cable (`03F0:048E`). Settings shows one row with the active connection. Open the menu to see DPI, charging status and wheel colour. Move the mouse to wake it when the receiver reports it asleep.
 
 Set DPI from 200 to 16,000 in steps of 100. Wheel effects include **Static**, **Breathing**, **Spectrum** and **Trigger fade**. Live preview saves changes after editing settles. The middle, side and DPI buttons can be remapped in **Settings → Devices → Buttons**.
 

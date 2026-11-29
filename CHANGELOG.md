@@ -9,8 +9,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Unified the app icon and menu bar mark with an original MacGenuity monogram. The compact battery ring is easier to read in both appearances.
 - Reorganised the menu around the connected mouse, its connection and live readings, with separate microphone controls and labeled actions.
 - Updated Settings, Diagnostics and the Input Monitoring help with consistent panels, clearer labels and better contrast in light and dark mode.
+- Settings shows one row for a Pulsefire Haste Wireless and labels its active connection. MacGenuity uses the mouse's internal identifier to distinguish different mice of the same model.
 
-## [1.0.6] — 2026-11-29
+## [1.0.6] — 2026-11-29 (local build)
 
 - Settings shows one row for a Pulsefire Haste Wireless and labels its current connection. MacGenuity checks the mouse's internal identifier to distinguish different mice of the same model.
 
