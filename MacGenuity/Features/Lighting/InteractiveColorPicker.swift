@@ -16,7 +16,7 @@ struct InteractiveColorPicker: View {
     @State private var invalidHex = false
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
+        VStack(alignment: .leading, spacing: 9) {
             preview
 
             sliderRow("R", value: bindingFor(.red),   tint: .red)
@@ -26,7 +26,7 @@ struct InteractiveColorPicker: View {
             HStack(spacing: 8) {
                 Text("Hex")
                     .font(.system(size: 11))
-                    .foregroundStyle(.tertiary)
+                    .foregroundStyle(DeviceTheme.caption)
                     .frame(width: 28, alignment: .leading)
                 Text("#")
                     .font(.system(size: 11, design: .monospaced))
@@ -45,7 +45,7 @@ struct InteractiveColorPicker: View {
             }
             .onAppear { hex = color.hexString }
             if invalidHex {
-                Text("Enter 3 or 6 hexadecimal digits.").font(.caption).foregroundStyle(.red)
+                Text("Enter 3 or 6 hexadecimal digits.").font(.caption).foregroundStyle(DeviceTheme.accent)
             }
 
             if !presetStore.recentColors.isEmpty {

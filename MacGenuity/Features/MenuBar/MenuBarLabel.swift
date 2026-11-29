@@ -16,24 +16,25 @@ struct MenuBarLabel: View {
     var body: some View {
         if viewModel.status == .permissionRequired {
             Image(systemName: "lock.shield")
+                .accessibilityLabel("MacGenuity requires Input Monitoring")
         } else if let battery = viewModel.battery, viewModel.status != .disconnected {
             let label = "Battery \(battery.percent)%" + (battery.isCharging ? ", charging" : "")
             Image(nsImage: Self.batteryImage(battery, showPercent: settings.showBatteryPercent))
                 .accessibilityLabel(label)
                 .help(label)
         } else {
-            HyperXMark()
+            MacGenuityMark()
         }
     }
 
     private static func batteryImage(_ battery: BatteryState, showPercent: Bool) -> NSImage {
         let percent = battery.percent
         // MenuBarExtra renders a template image and applies the system tint.
-        let image = NSImage(size: NSSize(width: 20, height: 20), flipped: false) { rect in
-            let ringRect = rect.insetBy(dx: 1.25, dy: 1.25)
+        let image = NSImage(size: BrandMark.menuBarSize, flipped: false) { rect in
+            let ringRect = rect.insetBy(dx: 1.4, dy: 1.4)
             let ring = NSBezierPath(ovalIn: ringRect)
-            ring.lineWidth = 1.5
-            NSColor.black.withAlphaComponent(0.28).setStroke()
+            ring.lineWidth = 1.6
+            NSColor.black.withAlphaComponent(0.34).setStroke()
             ring.stroke()
 
             NSColor.black.setStroke()
@@ -49,14 +50,14 @@ struct MenuBarLabel: View {
             }
 
             if battery.isCharging, let bolt = NSImage(systemSymbolName: "bolt.fill", accessibilityDescription: nil) {
-                let badge = NSRect(x: rect.maxX - 6, y: rect.maxY - 7, width: 6, height: 7)
-                badge.insetBy(dx: -0.5, dy: -0.5).fill(using: .clear)
+                let badge = NSRect(x: rect.maxX - 6.5, y: rect.maxY - 7.5, width: 6, height: 7)
+                badge.insetBy(dx: -0.6, dy: -0.6).fill(using: .clear)
                 bolt.draw(in: badge)
             }
 
             if showPercent {
                 let text = NSAttributedString(string: String(percent), attributes: [
-                    .font: NSFont.monospacedDigitSystemFont(ofSize: percent == 100 ? 8 : 10, weight: .semibold),
+                    .font: NSFont.monospacedDigitSystemFont(ofSize: percent == 100 ? 8.3 : 10.3, weight: .semibold),
                     .foregroundColor: NSColor.black
                 ])
                 let size = text.size()

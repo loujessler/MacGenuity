@@ -9,94 +9,137 @@ struct MenuContent: View {
     @Environment(\.openWindow) private var openWindow
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            DeviceHeading(title: heading, context: "MacGenuity") {
-                Button {
-                    Task { await viewModel.refresh() }
-                } label: {
-                    Image(systemName: "arrow.clockwise").frame(width: 28, height: 28)
-                        .foregroundStyle(.white)
-                        .background(Circle().fill(.white.opacity(0.10)))
-                }
-                .buttonStyle(.plain)
-                .keyboardShortcut("r")
-                .accessibilityLabel("Refresh devices")
-                .help("Refresh devices (⌘R)")
-            }
-
-            if viewModel.status == .connected, let profile = viewModel.activeProfile {
-                if viewModel.mouseAsleep {
-                    statusLine("Mouse asleep · move it to wake", icon: "moon")
-                } else {
-                    metrics(profile.capabilities)
-                }
-            } else {
-                switch viewModel.status {
-                case .permissionRequired:
-                    InputMonitoringHelp().padding(16)
-                case .error(let message):
-                    statusLine(message, icon: "exclamationmark.triangle")
-                case .disconnected where viewModel.microphones.isEmpty:
-                    statusLine("Connect a HyperX device", icon: "cable.connector")
-                default:
-                    EmptyView()
-                }
-            }
+        VStack(alignment: .leading, spacing: 12) {
+            header
+            mouseStatus
 
             if !viewModel.microphones.isEmpty {
-                if viewModel.status == .connected { Divider().padding(.horizontal, 16) }
-                VStack(spacing: 0) {
-                    ForEach(viewModel.microphones) { mic in microphoneRow(mic) }
+                VStack(alignment: .leading, spacing: 0) {
+                    ForEach(Array(viewModel.microphones.enumerated()), id: \.element.id) { index, mic in
+                        if index > 0 { Divider().padding(.horizontal, 12) }
+                        microphoneRow(mic)
+                    }
                 }
-                .padding(.vertical, 4)
+                .devicePanel()
             }
 
-            Divider()
-            HStack(spacing: 12) {
-                Button {
-                    showWindow("settings")
-                } label: {
-                    Label("Settings…", systemImage: "slider.horizontal.3")
-                }
-                .buttonStyle(.borderless)
-                .keyboardShortcut(",")
-                Spacer()
-                Menu {
-                    Button("Check for Updates…", action: updater.check)
-                        .disabled(!updater.canCheck)
-                        .keyboardShortcut("u")
-                    Button("Diagnostics…") { showWindow("diagnostics") }
-                        .keyboardShortcut("d")
-                    Divider()
-                    Button("Quit MacGenuity") { NSApp.terminate(nil) }
-                        .keyboardShortcut("q")
-                } label: {
-                    Image(systemName: "ellipsis.circle").frame(width: 28, height: 24)
-                }
-                .menuStyle(.borderlessButton)
-                .menuIndicator(.hidden)
-                .fixedSize()
-                .accessibilityLabel("More actions")
-                .help("More actions")
-            }
-            .padding(.horizontal, 16)
-            .padding(.vertical, 8)
+            footer
         }
-        .frame(width: 352)
-        .background(Color(nsColor: .windowBackgroundColor))
-        .tint(DeviceTheme.accent)
+        .padding(12)
+        .frame(width: 360)
+        .background(DeviceTheme.background)
+        .tint(DeviceTheme.controlTint)
         .task { await viewModel.refresh() }
     }
 
-    private var heading: String {
+    private var header: some View {
+        HStack(spacing: 8) {
+            Image(nsImage: NSApp.applicationIconImage)
+                .resizable()
+                .interpolation(.high)
+                .frame(width: 32, height: 32)
+                .accessibilityHidden(true)
+            Text("MacGenuity")
+                .font(.system(size: 15, weight: .semibold))
+                .accessibilityAddTraits(.isHeader)
+            Spacer()
+            Button {
+                Task { await viewModel.refresh() }
+            } label: {
+                Image(systemName: "arrow.clockwise")
+                    .frame(width: 14)
+            }
+            .buttonStyle(.bordered)
+            .keyboardShortcut("r")
+            .accessibilityLabel("Refresh devices")
+            .help("Refresh devices (⌘R)")
+        }
+    }
+
+    @ViewBuilder
+    private var mouseStatus: some View {
         switch viewModel.status {
         case .connected:
-            let name = viewModel.info?.displayName ?? viewModel.activeProfile?.fingerprint.product ?? ""
-            return name.isEmpty ? "Mouse connected" : DeviceTheme.shortName(name)
-        case .unknown: return "Checking devices…"
-        case .permissionRequired: return "Input Monitoring required"
-        case .error: return "Device unavailable"
-        case .disconnected: return viewModel.microphones.isEmpty ? "No devices connected" : "Microphone controls"
+            if let profile = viewModel.activeProfile { mousePanel(profile) }
+        case .permissionRequired:
+            InputMonitoringHelp()
+                .padding(12)
+                .devicePanel()
+        case .error(let message):
+            statusPanel("Mouse unavailable", detail: message, systemImage: "exclamationmark.triangle")
+        case .unknown:
+            HStack(spacing: 10) {
+                ProgressView().controlSize(.small)
+                Text("Checking devices…").font(.callout)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(12)
+            .devicePanel()
+        case .disconnected:
+            if viewModel.microphones.isEmpty {
+                statusPanel("No devices connected", detail: "Connect a HyperX mouse or microphone.",
+                            systemImage: "cable.connector")
+            }
+        }
+    }
+
+    private func mousePanel(_ profile: ActiveProfileSnapshot) -> some View {
+        let capabilities = profile.capabilities
+        let showsMetrics = !capabilities.isDisjoint(with: [.battery, .dpiProfiles, .lighting])
+        return VStack(alignment: .leading, spacing: 0) {
+            HStack(spacing: 9) {
+                DeviceIcon(systemImage: "computermouse", size: 32, accented: true)
+                VStack(alignment: .leading, spacing: 3) {
+                    let name = viewModel.info?.displayName ?? profile.fingerprint.product
+                    Text(name.isEmpty ? profile.displayName : DeviceTheme.shortName(name))
+                        .font(.system(size: 14, weight: .semibold))
+                        .fixedSize(horizontal: false, vertical: true)
+                    if let connection = DeviceTheme.connectionLabel(for: profile.fingerprint) {
+                        Text(connection).font(.caption).foregroundStyle(DeviceTheme.caption)
+                    }
+                }
+                Spacer(minLength: 0)
+            }
+            .padding(12)
+
+            if viewModel.mouseAsleep {
+                Divider()
+                Label("Mouse asleep · move it to wake", systemImage: "moon")
+                    .font(.callout)
+                    .foregroundStyle(DeviceTheme.caption)
+                    .padding(12)
+            } else if showsMetrics {
+                Divider()
+                metrics(capabilities)
+            }
+        }
+        .devicePanel()
+    }
+
+    private var footer: some View {
+        HStack {
+            Button {
+                showWindow("settings")
+            } label: {
+                Label("Settings…", systemImage: "gearshape")
+            }
+            .buttonStyle(.bordered)
+            .keyboardShortcut(",")
+            Spacer()
+            Menu {
+                Button("Check for Updates…", action: updater.check)
+                    .disabled(!updater.canCheck)
+                    .keyboardShortcut("u")
+                Button("Diagnostics…") { showWindow("diagnostics") }
+                    .keyboardShortcut("d")
+                Divider()
+                Button("Quit MacGenuity") { NSApp.terminate(nil) }
+                    .keyboardShortcut("q")
+            } label: {
+                Text("More")
+            }
+            .fixedSize()
+            .accessibilityLabel("More actions")
         }
     }
 
@@ -104,17 +147,21 @@ struct MenuContent: View {
         HStack(alignment: .top, spacing: 0) {
             if capabilities.contains(.battery) {
                 let battery = viewModel.battery
-                let low = battery.map { !$0.isCharging && settings.lowBatteryWarningEnabled && $0.percent <= settings.lowBatteryThreshold } ?? false
-                metric("Battery", icon: battery?.symbol ?? "battery.0") {
-                    HStack(spacing: 4) {
-                        Text(battery.map { "\($0.percent)%" } ?? "—").monospacedDigit()
-                        if low {
-                            Image(systemName: "exclamationmark.circle.fill")
-                                .font(.caption).foregroundStyle(DeviceTheme.accent)
-                        }
+                let charging = battery?.isCharging == true
+                let low = battery.map {
+                    !$0.isCharging && settings.lowBatteryWarningEnabled && $0.percent <= settings.lowBatteryThreshold
+                } ?? false
+
+                metric("Battery", icon: charging ? "bolt.fill" : "battery.50") {
+                    Text(battery.map { "\($0.percent)%" } ?? "—")
+                        .monospacedDigit()
+                    if charging || low {
+                        Text(charging ? "Charging" : "Low battery")
+                            .font(.caption)
+                            .foregroundStyle(low ? DeviceTheme.accent : DeviceTheme.caption)
                     }
                 }
-                .accessibilityValue(battery.map { "\($0.percent) percent" + ($0.isCharging ? ", charging" : low ? ", low" : "") } ?? "Unavailable")
+                .accessibilityValue(battery.map { "\($0.percent) percent" + (charging ? ", charging" : low ? ", low" : "") } ?? "Unavailable")
             }
             if capabilities.contains(.dpiProfiles) {
                 let state = viewModel.reportedDPI
@@ -129,23 +176,22 @@ struct MenuContent: View {
                     .accessibilityValue(colourText)
             }
         }
-        .padding(.horizontal, 8)
-        .padding(.vertical, 16)
+        .padding(.vertical, 12)
     }
 
     private var metricDivider: some View {
-        Divider().frame(height: 39).accessibilityHidden(true)
+        Rectangle().fill(DeviceTheme.border).frame(width: 1, height: 42).accessibilityHidden(true)
     }
 
     private func metric<Value: View>(_ title: String, icon: String, @ViewBuilder value: () -> Value) -> some View {
-        VStack(alignment: .leading, spacing: 6) {
+        VStack(alignment: .leading, spacing: 5) {
             Label(title, systemImage: icon)
-                .font(.system(size: 11, weight: .medium))
+                .font(.caption.weight(.medium))
                 .foregroundStyle(DeviceTheme.caption)
-            value().font(.system(size: 20, weight: .semibold)).frame(minHeight: 24)
+            value().font(.system(size: 19, weight: .semibold))
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(.horizontal, 8)
+        .padding(.horizontal, 12)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(title)
     }
@@ -162,45 +208,47 @@ struct MenuContent: View {
     @ViewBuilder private var colourValue: some View {
         switch viewModel.wheelColour {
         case .single(let rgb):
-            HStack(spacing: 5) {
-                Circle().fill(Color(red: Double(rgb.red) / 255, green: Double(rgb.green) / 255, blue: Double(rgb.blue) / 255))
-                    .overlay(Circle().strokeBorder(.primary.opacity(0.35), lineWidth: 1))
-                    .frame(width: 12, height: 12)
-                Text(colourText).font(.system(size: 13, weight: .medium, design: .monospaced))
-            }
+            colourSwatch(Color(red: Double(rgb.red) / 255, green: Double(rgb.green) / 255, blue: Double(rgb.blue) / 255))
         case .multicolour:
-            HStack(spacing: 5) {
-                Circle().fill(AngularGradient(colors: [.red, .yellow, .green, .blue, .purple, .red], center: .center))
-                    .frame(width: 12, height: 12)
-                Text(colourText).font(.system(size: 12, weight: .semibold))
-            }
+            colourSwatch(AngularGradient(colors: [.red, .yellow, .green, .blue, .purple, .red], center: .center))
         case .off: Text("Off")
         case nil: Text("—")
         }
     }
 
-    private func statusLine(_ text: String, icon: String) -> some View {
-        Label(text, systemImage: icon).font(.callout)
-            .foregroundStyle(.secondary).padding(16)
+    private func colourSwatch(_ fill: some ShapeStyle) -> some View {
+        HStack(spacing: 5) {
+            Circle().fill(fill)
+                .overlay(Circle().strokeBorder(DeviceTheme.border))
+                .frame(width: 11, height: 11)
+            Text(colourText)
+                .font(.system(size: 12, weight: .semibold))
+                .lineLimit(1)
+                .minimumScaleFactor(0.85)
+        }
+        .frame(minHeight: 23, alignment: .leading)
+    }
+
+    private func statusPanel(_ title: String, detail: String, systemImage: String) -> some View {
+        DeviceHeading(title: title, context: detail, systemImage: systemImage) { EmptyView() }
     }
 
     private func microphoneRow(_ mic: MicrophoneInfo) -> some View {
         let muted = mic.needsSystemUnmute || mic.controlMuteState == true
-        return VStack(alignment: .leading, spacing: 4) {
+        return VStack(alignment: .leading, spacing: 6) {
             HStack(spacing: 9) {
-                Image(systemName: muted ? "mic.slash" : "mic")
-                    .foregroundStyle(muted ? DeviceTheme.accent : .secondary)
-                    .frame(width: 18)
-                    .accessibilityHidden(true)
-                Text(DeviceTheme.shortName(mic.displayName)).font(.callout.weight(.medium)).lineLimit(2)
-                Spacer(minLength: 4)
+                DeviceIcon(systemImage: muted ? "mic.slash" : "mic", size: 29, accented: muted)
+                Text(DeviceTheme.shortName(mic.displayName))
+                    .font(.callout.weight(.medium))
+                    .fixedSize(horizontal: false, vertical: true)
+                Spacer(minLength: 0)
                 MicrophoneMuteControls(microphone: mic, viewModel: viewModel)
             }
             if let message = viewModel.microphoneMessages[mic.id] {
-                Text(message).font(.caption).foregroundStyle(.secondary)
+                Text(message).font(.caption).foregroundStyle(DeviceTheme.caption)
             }
         }
-        .padding(.horizontal, 16).padding(.vertical, 7)
+        .padding(12)
     }
 
     private func showWindow(_ id: String) {

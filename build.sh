@@ -64,7 +64,7 @@ install -m 0644 "${SRC_DIR}/Resources/Info.plist" "${APP_BUNDLE}/Contents/Info.p
 # Copy resource files
 cp "${SRC_DIR}/Resources/donations.json" "${APP_BUNDLE}/Contents/Resources/donations.json"
 
-# Optional menu-bar icon. The app's HyperXMark loads MenuBarIcon.pdf or
+# Optional menu-bar icon. The app loads MenuBarIcon.pdf or
 # MenuBarIcon.png from the bundle if present, otherwise falls back to a
 # programmatically-drawn glyph. Both filenames are accepted so the user
 # can ship either a vector PDF (preferred) or a high-res template PNG.
@@ -117,7 +117,11 @@ elif [[ -f "${USER_PNG}" ]]; then
     rm -rf "$(dirname "${ICONSET_TMP}")"
 else
     echo "Generating app icon (programmatic fallback)..."
-    swift "${ROOT}/tools/GenerateAppIcon.swift" "${ICON_OUT}"
+    ICON_TMP="$(mktemp -d)"
+    CLEANUP_PATHS+=("${ICON_TMP}")
+    swiftc -sdk "${SDK_PATH}" -parse-as-library "${SRC_DIR}/Shared/BrandMark.swift" \
+        "${ROOT}/tools/GenerateAppIcon.swift" -o "${ICON_TMP}/generate-app-icon"
+    "${ICON_TMP}/generate-app-icon" "${ICON_OUT}"
 fi
 
 # Collect every Swift source under MacGenuity/. Folder layout

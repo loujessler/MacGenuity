@@ -16,7 +16,7 @@
   <a href="CHANGELOG.md">Release notes</a>
 </p>
 
-![MacGenuity in dark and light appearance. A connected Pulsefire Haste Wireless reports 41% battery, 1600 DPI and multicolour lighting.](docs/menu-preview.png)
+![MacGenuity in dark and light appearance. A Pulsefire Haste Wireless connected over USB is charging at 41% and reports 1600 DPI and multicolour lighting.](docs/menu-preview.png)
 
 ## Install
 
@@ -24,7 +24,7 @@
 2. Open the image, drag **MacGenuity** to **Applications**, then launch the installed app.
 3. Click the battery ring or HyperX icon in the menu bar. Open **Settings → Devices** to configure a peripheral.
 
-**Already on 0.4.0 or later?** Open **Check for Updates…** in the menu, or use **Settings → General → Check for Updates…**. In 1.0 the menu command lives under **More (•••)**. Sparkle verifies the signed feed and download. Automatic checks and installation are configurable in General. Earlier versions need one manual DMG upgrade.
+**Already on 0.4.0 or later?** Choose **Check for Updates…** from the menu or from **Settings → General**. In 1.0 the menu command lives under **More**. Sparkle verifies the signed feed and download. Automatic checks and installation are configurable in General. Earlier versions need one manual DMG upgrade.
 
 <details>
 <summary>First launch, Gatekeeper and USB permissions</summary>

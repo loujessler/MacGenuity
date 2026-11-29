@@ -2,15 +2,8 @@
 //  SettingsScene.swift
 //  MacGenuity
 //
-//  Settings window. The "Devices" tab follows BetterDisplay's pattern:
-//  a sidebar lists every connected HyperX device (HID + CoreAudio mic),
-//  and the detail pane shows ONLY the controls that device's profile
-//  actually supports — a mouse exposes lighting + DPI, a microphone
-//  exposes audio properties, and a device with no recognised capability
-//  shows a friendly "no controls available" notice.
-//
-//  There are no top-level "Lighting" or "DPI" tabs by design: those
-//  controls live inside the device they belong to.
+//  The device picker combines HID peripherals and CoreAudio microphones.
+//  Controls are shown according to the selected device's capabilities.
 //
 
 import SwiftUI
@@ -24,7 +17,7 @@ struct SettingsScene: View {
     var body: some View {
         TabView {
             DevicesPane(viewModel: viewModel, presetStore: presetStore)
-                .tabItem { Label("Devices", systemImage: "externaldrive.connected.to.line.below") }
+                .tabItem { Label("Devices", systemImage: "computermouse") }
 
             GeneralPane(settings: settings)
                 .tabItem { Label("General", systemImage: "gearshape") }
@@ -32,10 +25,9 @@ struct SettingsScene: View {
             AboutPane()
                 .tabItem { Label("About", systemImage: "info.circle") }
         }
-        .tint(DeviceTheme.accent)
-        .accentColor(DeviceTheme.accent)
-        .frame(minWidth: 800, minHeight: 600)
-        .background(Color(nsColor: .windowBackgroundColor))
+        .tint(DeviceTheme.controlTint)
+        .frame(minWidth: 760, minHeight: 540)
+        .background(DeviceTheme.background)
     }
 }
 
@@ -47,27 +39,33 @@ private struct GeneralPane: View {
 
     var body: some View {
         Form {
-            Section {
+            Section("Application") {
                 Toggle("Launch at login", isOn: Binding(
                     get: { settings.launchAtLogin },
                     set: { settings.setLaunchAtLogin($0) }
                 ))
-                Toggle("Show battery percent in menu bar", isOn: $settings.showBatteryPercent)
-                Toggle("Notify on low battery", isOn: $settings.lowBatteryWarningEnabled)
-            }
-
-            Section {
-                Picker("Refresh", selection: $settings.refreshInterval) {
+                if let error = settings.launchAtLoginError {
+                    Label(error, systemImage: "exclamationmark.circle")
+                        .font(.callout)
+                        .foregroundStyle(DeviceTheme.accent)
+                }
+                Picker("Device refresh interval", selection: $settings.refreshInterval) {
                     Text("30 sec").tag(TimeInterval(30))
                     Text("1 min").tag(TimeInterval(60))
                     Text("5 min").tag(TimeInterval(300))
                     Text("15 min").tag(TimeInterval(900))
                 }
+            }
+
+            Section("Battery") {
+                Toggle("Show percentage in the menu bar", isOn: $settings.showBatteryPercent)
+                Toggle("Notify on low battery", isOn: $settings.lowBatteryWarningEnabled)
                 Picker("Low-battery threshold", selection: $settings.lowBatteryThreshold) {
                     ForEach([10, 15, 20, 25, 30, 40], id: \.self) { v in
                         Text("\(v)%").tag(v)
                     }
                 }
+                .disabled(!settings.lowBatteryWarningEnabled)
             }
 
             Section("Software updates") {
@@ -82,9 +80,6 @@ private struct GeneralPane: View {
                     .disabled(!updater.canCheck)
             }
 
-            if let error = settings.launchAtLoginError {
-                Text(error).font(.system(size: 11)).foregroundStyle(.red)
-            }
         }
         .formStyle(.grouped)
     }
@@ -97,6 +92,7 @@ private struct DevicesPane: View {
     @ObservedObject var presetStore: PresetStore
 
     @State private var browsedDeviceID: String?
+    @FocusState private var focusedDeviceID: String?
 
     var body: some View {
         let devices = unifiedDevices()
@@ -121,7 +117,7 @@ private struct DevicesPane: View {
                     }
                 }
             ))
-            .frame(minWidth: 200, idealWidth: 220, maxWidth: 260)
+            .frame(minWidth: 214, idealWidth: 238, maxWidth: 296)
             detail(for: current)
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         }
@@ -134,89 +130,116 @@ private struct DevicesPane: View {
 
     private func sidebar(devices: [ConfigurableDevice], selection: Binding<String?>) -> some View {
         VStack(alignment: .leading, spacing: 0) {
-            HStack(spacing: 6) {
-                Text("Connected").font(.system(size: 11, weight: .semibold))
-                    .foregroundStyle(.secondary)
+            HStack(spacing: 8) {
+                Text("Connected devices")
+                    .font(.headline)
+                    .accessibilityAddTraits(.isHeader)
                 Spacer()
                 Button {
                     Task { await viewModel.refresh() }
                 } label: {
-                    Image(systemName: "arrow.clockwise")
+                    Image(systemName: "arrow.clockwise").frame(width: 13)
                 }
-                .buttonStyle(.borderless)
+                .buttonStyle(.bordered)
+                .controlSize(.small)
+                .keyboardShortcut("r")
                 .accessibilityLabel("Refresh connected devices")
-                .help("Re-scan connected devices")
+                .help("Refresh devices (⌘R)")
             }
             .padding(.horizontal, 12)
-            .padding(.top, 12)
-            .padding(.bottom, 6)
+            .padding(.vertical, 12)
 
-            if devices.isEmpty {
-                emptySidebarState
-            } else {
-                List(selection: selection) {
+            if !devices.isEmpty {
+                List {
                     ForEach(ConfigurableDevice.Category.allCases, id: \.self) { category in
                         let group = devices.filter { $0.category == category }
                         if !group.isEmpty {
-                            Section(category.title) {
+                            Section {
                                 ForEach(group) { device in
-                                    sidebarRow(device)
-                                        .tag(device.id as String?)
+                                    let selected = selection.wrappedValue == device.id
+                                    Button {
+                                        selection.wrappedValue = device.id
+                                    } label: {
+                                        sidebarRow(device, isSelected: selected)
+                                    }
+                                    .buttonStyle(.plain)
+                                    .focusable()
+                                    .focused($focusedDeviceID, equals: device.id)
+                                    .onMoveCommand { direction in
+                                        moveSelection(from: device.id, direction: direction,
+                                                      devices: devices, selection: selection)
+                                    }
+                                    .accessibilityAddTraits(selected ? .isSelected : [])
+                                    .listRowBackground(Color.clear)
                                 }
+                            } header: {
+                                Text(category.title)
+                                    .font(.caption.weight(.semibold))
+                                    .foregroundStyle(DeviceTheme.caption)
                             }
                         }
                     }
                 }
                 .listStyle(.sidebar)
+                .scrollContentBackground(.hidden)
             }
         }
         .frame(maxHeight: .infinity, alignment: .top)
+        .background(DeviceTheme.background)
     }
 
-    private func sidebarRow(_ device: ConfigurableDevice) -> some View {
+    private func moveSelection(from id: String, direction: MoveCommandDirection,
+                               devices: [ConfigurableDevice], selection: Binding<String?>) {
+        guard direction == .up || direction == .down else { return }
+        let ordered = ConfigurableDevice.Category.allCases.flatMap { category in
+            devices.filter { $0.category == category }
+        }
+        guard let index = ordered.firstIndex(where: { $0.id == id }) else { return }
+        let next = index + (direction == .up ? -1 : 1)
+        guard ordered.indices.contains(next) else { return }
+        focusedDeviceID = ordered[next].id
+        selection.wrappedValue = ordered[next].id
+    }
+
+    private func sidebarRow(_ device: ConfigurableDevice, isSelected: Bool) -> some View {
         HStack(spacing: 8) {
-            Image(systemName: device.iconName)
-                .frame(width: 18)
-                .foregroundStyle(.secondary)
-            VStack(alignment: .leading, spacing: 1) {
-                Text(device.displayName)
-                    .font(.system(size: 12, weight: .medium))
-                    .lineLimit(1)
+            DeviceIcon(systemImage: device.iconName, size: 28, accented: isSelected)
+            VStack(alignment: .leading, spacing: 3) {
+                Text(DeviceTheme.shortName(device.displayName))
+                    .font(.callout.weight(isSelected ? .semibold : .medium))
+                    .foregroundStyle(DeviceTheme.text)
+                    .lineLimit(2)
                 if let subtitle = subtitle(for: device) {
                     Text(subtitle)
-                        .font(.system(size: 10))
-                        .foregroundStyle(.tertiary)
-                        .lineLimit(1)
+                        .font(.caption)
+                        .foregroundStyle(DeviceTheme.caption)
+                        .lineLimit(2)
                 }
             }
             Spacer(minLength: 0)
         }
-        .padding(.vertical, 2)
-    }
-
-    private var emptySidebarState: some View {
-        VStack(alignment: .center, spacing: 6) {
-            Image(systemName: "powerplug")
-                .font(.system(size: 22))
-                .foregroundStyle(.tertiary)
-            Text("No HyperX devices connected")
-                .font(.system(size: 11))
-                .foregroundStyle(.secondary)
-            Text("Connect a mouse or microphone to get started.")
-                .font(.system(size: 10))
-                .foregroundStyle(.tertiary)
-                .multilineTextAlignment(.center)
+        .padding(5)
+        .background {
+            RoundedRectangle(cornerRadius: 8)
+                .fill(isSelected ? DeviceTheme.accentBackground : .clear)
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .padding(.horizontal, 16)
+        .overlay {
+            if focusedDeviceID == device.id {
+                RoundedRectangle(cornerRadius: 8)
+                    .strokeBorder(DeviceTheme.accent, lineWidth: 2)
+                    .allowsHitTesting(false)
+                    .accessibilityHidden(true)
+            }
+        }
+        .contentShape(Rectangle())
+        .accessibilityElement(children: .combine)
+        .help(device.displayName)
     }
 
     private func subtitle(for device: ConfigurableDevice) -> String? {
         switch device {
         case .hid(let fp, _):
-            let connection = fp.isPulsefireHasteWireless
-                ? (fp.isWiredPulsefireHaste ? "USB cable" : "Wireless receiver")
-                : nil
+            let connection = DeviceTheme.connectionLabel(for: fp)
             guard let port = fp.locationID, viewModel.configurableDevices.contains(where: {
                 $0.product == fp.product && $0.locationID != fp.locationID
                     && (!fp.isPulsefireHasteWireless || $0.productID == fp.productID)
@@ -251,14 +274,12 @@ private struct DevicesPane: View {
     }
 
     private var placeholder: some View {
-        VStack(spacing: 10) {
-            Image(systemName: "cable.connector")
-                .font(.system(size: 36))
-                .foregroundStyle(.tertiary)
-            Text("Waiting for a device")
-                .font(.system(size: 13))
-                .foregroundStyle(.secondary)
+        DeviceHeading(title: "No devices connected", context: "Connect a HyperX mouse or microphone.",
+                      systemImage: "cable.connector") {
+            EmptyView()
         }
+        .frame(maxWidth: 360)
+        .padding(16)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 
@@ -296,17 +317,19 @@ private struct HIDDeviceDetail: View {
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 18) {
+            VStack(alignment: .leading, spacing: 12) {
                 let active = viewModel.activeProfile.flatMap { $0.fingerprint.matchesAttachment(fingerprint) ? $0 : nil }
                 DeviceHeading(title: DeviceTheme.shortName(fingerprint.product.isEmpty ? "HyperX device" : fingerprint.product),
-                              context: active == nil ? "Device settings" : "Mouse settings") {
+                              context: DeviceTheme.connectionLabel(for: fingerprint) ?? (active == nil ? "Device settings" : "Mouse settings"),
+                              systemImage: active != nil ? "computermouse" : ConfigurableDevice.hid(fingerprint).iconName) {
                     if active != nil, let battery = viewModel.battery {
                         Label("\(battery.percent)%", systemImage: battery.symbol)
-                            .font(.system(.headline).monospacedDigit()).foregroundStyle(.white)
+                            .font(.headline.monospacedDigit())
+                            .foregroundStyle(DeviceTheme.caption)
+                            .fixedSize()
                             .accessibilityLabel("Battery \(battery.percent) percent" + (battery.isCharging ? ", charging" : ""))
                     }
                 }
-                .clipShape(RoundedRectangle(cornerRadius: 10))
 
                 if let active {
                     if let error = viewModel.lastError {
@@ -366,7 +389,7 @@ private struct HIDDeviceDetail: View {
                     .textSelection(.enabled)
                 }
             }
-            .padding(20)
+            .padding(16)
             .frame(maxWidth: .infinity, alignment: .topLeading)
         }
     }
@@ -920,12 +943,14 @@ private struct CollapsibleSection<Content: View>: View {
                     Image(systemName: systemImage)
                         .foregroundStyle(DeviceTheme.accent)
                         .frame(width: 20)
+                        .accessibilityHidden(true)
                     Text(title)
                         .font(.system(size: 13, weight: .semibold))
                     Spacer()
                     Image(systemName: isExpanded ? "chevron.up" : "chevron.down")
                         .font(.system(size: 10, weight: .semibold))
                         .foregroundStyle(.secondary)
+                        .accessibilityHidden(true)
                 }
                 .padding(14)
                 .contentShape(Rectangle())
@@ -947,8 +972,7 @@ private struct CollapsibleSection<Content: View>: View {
                 .accessibilityHidden(!isExpanded)
             }
         }
-        .background(RoundedRectangle(cornerRadius: 10).fill(Color(nsColor: .controlBackgroundColor)))
-        .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(Color.primary.opacity(0.08)))
+        .devicePanel()
     }
 }
 
@@ -1105,23 +1129,23 @@ private struct MicrophoneDetail: View {
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 18) {
+            VStack(alignment: .leading, spacing: 12) {
                 header
                 controlsSection
                 propertiesSection
                 castHardwareSection
             }
-            .padding(20)
+            .padding(16)
             .frame(maxWidth: .infinity, alignment: .topLeading)
         }
     }
 
     private var header: some View {
         DeviceHeading(title: DeviceTheme.shortName(microphone.displayName),
-                      context: microphone.isDefaultInput ? "Microphone · Default input" : "Microphone settings") {
-            Image(systemName: "mic").foregroundStyle(.white).accessibilityHidden(true)
+                      context: microphone.isDefaultInput ? "Default input" : "Microphone",
+                      systemImage: "mic") {
+            EmptyView()
         }
-        .clipShape(RoundedRectangle(cornerRadius: 10))
     }
 
     private var controlsSection: some View {
@@ -1168,18 +1192,18 @@ private struct MicrophoneDetail: View {
             } else {
                 Label("Input volume is not exposed by CoreAudio",
                       systemImage: "dial.medium")
-                    .font(.system(size: 11))
-                    .foregroundStyle(.tertiary)
+                    .font(.caption)
+                    .foregroundStyle(DeviceTheme.caption)
             }
 
             if let message = viewModel.microphoneMessages[microphone.id] {
                 Text(message)
-                    .font(.system(size: 10))
-                    .foregroundStyle(.tertiary)
+                    .font(.caption)
+                    .foregroundStyle(DeviceTheme.caption)
             }
         }
         .padding(12)
-        .background(RoundedRectangle(cornerRadius: 8).fill(Color.gray.opacity(0.06)))
+        .devicePanel()
     }
 
     private var propertiesSection: some View {
@@ -1192,7 +1216,7 @@ private struct MicrophoneDetail: View {
             propertyRow(label: "Input streams", value: "\(microphone.inputStreamCount)")
         }
         .padding(12)
-        .background(RoundedRectangle(cornerRadius: 8).fill(Color.gray.opacity(0.06)))
+        .devicePanel()
     }
 
     @ViewBuilder
@@ -1210,19 +1234,19 @@ private struct MicrophoneDetail: View {
                     .fixedSize(horizontal: false, vertical: true)
             }
             .padding(12)
-            .background(RoundedRectangle(cornerRadius: 8).fill(Color.gray.opacity(0.08)))
+            .devicePanel()
         }
     }
 
     private func propertyRow(label: String, value: String) -> some View {
         HStack(alignment: .firstTextBaseline, spacing: 8) {
             Text(label)
-                .font(.system(size: 11))
-                .foregroundStyle(.tertiary)
+                .font(.caption)
+                .foregroundStyle(DeviceTheme.caption)
                 .frame(width: 110, alignment: .leading)
             Text(value)
-                .font(.system(size: 11, design: .monospaced))
-                .foregroundStyle(.secondary)
+                .font(.caption.monospaced())
+                .foregroundStyle(DeviceTheme.caption)
                 .lineLimit(1)
                 .truncationMode(.middle)
             Spacer(minLength: 0)
@@ -1236,54 +1260,57 @@ private struct AboutPane: View {
     private let config = DonationService.shared.config
 
     var body: some View {
-        VStack(spacing: 12) {
-            Image(nsImage: NSApp.applicationIconImage)
-                .resizable().frame(width: 64, height: 64).accessibilityHidden(true)
-            Text("MacGenuity")
-                .font(.title2.weight(.semibold))
-            if let version = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String {
-                Text("v\(version)")
-                    .font(.system(size: 11))
-                    .foregroundStyle(.secondary)
-            }
-            Text("Open-source monitor for HyperX devices on macOS")
-                .font(.system(size: 12))
-                .foregroundStyle(.secondary)
-                .multilineTextAlignment(.center)
-            HStack(spacing: 16) {
-                Link("View on GitHub", destination: URL(string: "https://github.com/loujessler/MacGenuity")!)
-                Link("Release notes", destination: URL(string: "https://github.com/loujessler/MacGenuity/releases")!)
-            }
-            .font(.system(size: 12))
+        ScrollView {
+            VStack(spacing: 16) {
+                VStack(spacing: 8) {
+                    Image(nsImage: NSApp.applicationIconImage)
+                        .resizable().interpolation(.high).frame(width: 84, height: 84).accessibilityHidden(true)
+                    Text("MacGenuity")
+                        .font(.title2.weight(.semibold))
+                        .accessibilityAddTraits(.isHeader)
+                    if let version = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String {
+                        Text(version).font(.caption.monospacedDigit()).foregroundStyle(DeviceTheme.caption)
+                    }
+                    Text("Open-source monitor for HyperX devices on macOS")
+                        .font(.callout)
+                        .foregroundStyle(DeviceTheme.caption)
+                        .multilineTextAlignment(.center)
+                    HStack(spacing: 14) {
+                        Link("GitHub", destination: URL(string: "https://github.com/loujessler/MacGenuity")!)
+                        Link("Release notes", destination: URL(string: "https://github.com/loujessler/MacGenuity/releases")!)
+                    }
+                    .font(.callout)
+                    .padding(.top, 4)
+                    .foregroundStyle(DeviceTheme.accent)
+                }
+                .frame(maxWidth: .infinity)
+                .padding(16)
+                .devicePanel()
 
-            VStack(alignment: .leading, spacing: 10) {
-                Divider()
-                Text("Support development")
-                    .font(.system(size: 11, weight: .medium))
-                    .foregroundStyle(.secondary)
-                // Skip rows for addresses that didn't load (e.g. when
-                // donations.json is missing from the bundle). Empty
-                // strings would render meaningless "...0" placeholders.
-                if !config.usdt_polygon.isEmpty {
-                    DonationRow(title: "USDT Polygon (PoS)",
-                                value: config.usdt_polygon, scheme: "ethereum")
+                if ![config.usdt_polygon, config.usdt_trc20, config.btc].allSatisfy(\.isEmpty) {
+                    VStack(alignment: .leading, spacing: 10) {
+                        Text("Support development")
+                            .font(.headline)
+                            .accessibilityAddTraits(.isHeader)
+                        if !config.usdt_polygon.isEmpty {
+                            DonationRow(title: "USDT Polygon (PoS)", value: config.usdt_polygon, scheme: "ethereum")
+                        }
+                        if !config.usdt_trc20.isEmpty {
+                            DonationRow(title: "USDT TRON (TRC20)", value: config.usdt_trc20, scheme: "tron")
+                        }
+                        if !config.btc.isEmpty {
+                            DonationRow(title: "Bitcoin", value: config.btc, scheme: "bitcoin")
+                        }
+                    }
+                    .padding(14)
+                    .devicePanel()
                 }
-                if !config.usdt_trc20.isEmpty {
-                    DonationRow(title: "USDT TRON (TRC20)",
-                                value: config.usdt_trc20, scheme: "tron")
-                }
-                if !config.btc.isEmpty {
-                    DonationRow(title: "Bitcoin",
-                                value: config.btc, scheme: "bitcoin")
-                }
+                Text("MIT License").font(.caption).foregroundStyle(DeviceTheme.caption)
             }
-            Spacer()
-            Text("MIT License")
-                .font(.system(size: 10))
-                .foregroundStyle(.tertiary)
+            .frame(maxWidth: 520)
+            .padding(16)
+            .frame(maxWidth: .infinity)
         }
-        .padding(24)
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 }
 
@@ -1334,11 +1361,11 @@ private struct DonationRow: View {
         HStack {
             VStack(alignment: .leading, spacing: 2) {
                 Text(title)
-                    .font(.system(size: 11, weight: .medium))
+                    .font(.callout.weight(.medium))
 
                 Text(shortValue)
-                    .font(.system(size: 10, design: .monospaced))
-                    .foregroundStyle(.secondary)
+                    .font(.caption.monospaced())
+                    .foregroundStyle(DeviceTheme.caption)
             }
 
             Spacer()
@@ -1349,7 +1376,9 @@ private struct DonationRow: View {
                 } label: {
                     Image(systemName: "arrow.up.right.square")
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.bordered)
+                .controlSize(.small)
+                .accessibilityLabel("Open \(title) address")
                 .help("Open in wallet")
             }
 
@@ -1364,8 +1393,11 @@ private struct DonationRow: View {
             } label: {
                 Image(systemName: copied ? "checkmark" : "doc.on.doc")
             }
-            .buttonStyle(.plain)
-            .help("Copy address")
+            .buttonStyle(.bordered)
+            .controlSize(.small)
+            .accessibilityLabel("Copy \(title) address")
+            .accessibilityValue(copied ? "Copied" : "")
+            .help(copied ? "Address copied" : "Copy address")
         }
     }
 }

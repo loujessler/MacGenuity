@@ -2,60 +2,81 @@ import AppKit
 import SwiftUI
 
 enum DeviceTheme {
-    static let accent = Color(nsColor: NSColor(name: nil) { appearance in
-        if appearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua {
-            return NSColor(srgbRed: 1.0, green: 0.38, blue: 0.40, alpha: 1)
-        }
-        return NSColor(srgbRed: 0.72, green: 0.055, blue: 0.14, alpha: 1)
-    })
-    static let caption = Color(nsColor: NSColor(name: nil) { appearance in
-        let dark = appearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
-        return NSColor(white: dark ? 0.76 : 0.34, alpha: 1)
-    })
+    static let background = adaptive(light: 0xF1F1F4, dark: 0x1A1B1F)
+    static let surface = adaptive(light: 0xFCFCFD, dark: 0x24252A)
+    static let inset = adaptive(light: 0xEBECF0, dark: 0x303137)
+    static let border = adaptive(light: 0xDCDDE3, dark: 0x3B3D44)
+    static let text = adaptive(light: 0x25252A, dark: 0xF1F1F5)
+    static let caption = adaptive(light: 0x575862, dark: 0xB8BAC4)
+    static let accent = adaptive(light: 0xA71933, dark: 0xFF7A80)
+    static let accentBackground = adaptive(light: 0xF8E5E8, dark: 0x3C282E)
+    static let controlTint = Color(red: 0.70, green: 0.10, blue: 0.22)
 
-    static let graphite = LinearGradient(
-        colors: [Color(red: 0.13, green: 0.14, blue: 0.17), Color(red: 0.055, green: 0.058, blue: 0.082)],
-        startPoint: .topLeading, endPoint: .bottomTrailing
-    )
-    static let trim = LinearGradient(stops: [
-        .init(color: Color(red: 0.83, green: 0.06, blue: 0.15), location: 0),
-        .init(color: Color(red: 0.94, green: 0.18, blue: 0.20), location: 0.25),
-        .init(color: .white.opacity(0.85), location: 0.38),
-        .init(color: .white.opacity(0.22), location: 0.55),
-        .init(color: .white.opacity(0.08), location: 1)
-    ], startPoint: .leading, endPoint: .trailing)
+    private static func adaptive(light: UInt32, dark: UInt32) -> Color {
+        Color(nsColor: NSColor(name: nil) { appearance in
+            let hex = appearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua ? dark : light
+            return NSColor(srgbRed: Double((hex >> 16) & 255) / 255, green: Double((hex >> 8) & 255) / 255,
+                           blue: Double(hex & 255) / 255, alpha: 1)
+        })
+    }
 
     static func shortName(_ name: String) -> String {
         let prefix = "HyperX "
         return name.lowercased().hasPrefix(prefix.lowercased()) ? String(name.dropFirst(prefix.count)) : name
+    }
+
+    static func connectionLabel(for fingerprint: DeviceFingerprint) -> String? {
+        guard fingerprint.isPulsefireHasteWireless else { return nil }
+        return fingerprint.isWiredPulsefireHaste ? "USB cable" : "Wireless receiver"
+    }
+}
+
+extension View {
+    func devicePanel(radius: CGFloat = 12) -> some View {
+        let shape = RoundedRectangle(cornerRadius: radius)
+        return background(DeviceTheme.surface, in: shape)
+            .overlay { shape.strokeBorder(DeviceTheme.border).allowsHitTesting(false).accessibilityHidden(true) }
+    }
+}
+
+struct DeviceIcon: View {
+    let systemImage: String
+    var size: CGFloat = 34
+    var accented = false
+
+    var body: some View {
+        Image(systemName: systemImage)
+            .font(.system(size: size * 0.47, weight: .medium))
+            .foregroundStyle(accented ? DeviceTheme.accent : DeviceTheme.caption)
+            .frame(width: size, height: size)
+            .background(accented ? DeviceTheme.accentBackground : DeviceTheme.inset,
+                        in: RoundedRectangle(cornerRadius: size * 0.28))
+            .accessibilityHidden(true)
     }
 }
 
 struct DeviceHeading<Trailing: View>: View {
     let title: String
     let context: String
+    let systemImage: String
     @ViewBuilder let trailing: () -> Trailing
 
     var body: some View {
         HStack(spacing: 12) {
-            Image(nsImage: NSApp.applicationIconImage)
-                .resizable().interpolation(.high).frame(width: 52, height: 52)
-                .accessibilityHidden(true)
+            DeviceIcon(systemImage: systemImage, size: 40, accented: true)
             VStack(alignment: .leading, spacing: 3) {
-                Text(context)
-                    .font(.system(size: 11, weight: .medium))
-                    .foregroundStyle(Color(white: 0.78))
                 Text(title)
-                    .font(.system(size: 19, weight: .semibold))
-                    .foregroundStyle(.white)
+                    .font(.system(size: 18, weight: .semibold))
                     .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityAddTraits(.isHeader)
+                Text(context)
+                    .font(.caption)
+                    .foregroundStyle(DeviceTheme.caption)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             trailing()
         }
-        .padding(.horizontal, 16)
-        .padding(.vertical, 14)
-        .background(DeviceTheme.graphite)
-        .overlay(alignment: .bottom) { Rectangle().fill(DeviceTheme.trim).frame(height: 2) }
+        .padding(14)
+        .devicePanel()
     }
 }

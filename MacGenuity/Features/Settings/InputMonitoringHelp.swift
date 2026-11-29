@@ -2,22 +2,37 @@ import SwiftUI
 
 struct InputMonitoringHelp: View {
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Text("Allow MacGenuity in Privacy & Security → Input Monitoring, then relaunch the app.")
-                .fixedSize(horizontal: false, vertical: true)
-            HStack {
+        VStack(alignment: .leading, spacing: 12) {
+            HStack(alignment: .top, spacing: 10) {
+                DeviceIcon(systemImage: "lock.shield", accented: true)
+                VStack(alignment: .leading, spacing: 4) {
+                    Text("Allow Input Monitoring")
+                        .font(.headline)
+                        .accessibilityAddTraits(.isHeader)
+                    Text("Enable MacGenuity in System Settings, then relaunch to connect your mouse.")
+                        .font(.callout)
+                        .foregroundStyle(DeviceTheme.caption)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
+            HStack(spacing: 8) {
                 Button("Open System Settings…", action: HIDPermission.openSystemSettings)
+                    .buttonStyle(.borderedProminent)
                 Button("Relaunch") { AppRelauncher.relaunch() }
+                    .buttonStyle(.bordered)
             }
             DisclosureGroup("Already enabled?") {
                 VStack(alignment: .leading, spacing: 8) {
-                    Text("If access still fails after relaunching, reset the old entry and grant access to the updated app.")
+                    Text("If access still fails, reset the permission and enable it again after relaunching.")
+                        .font(.callout)
+                        .foregroundStyle(DeviceTheme.caption)
                     Button("Reset Access & Relaunch") { AppRelauncher.relaunch(resetInputMonitoring: true) }
                 }
                 .padding(.top, 4)
             }
         }
-        .controlSize(.small)
+        .fixedSize(horizontal: false, vertical: true)
+        .tint(DeviceTheme.controlTint)
     }
 
     @MainActor private static var helpWindow: NSWindow?
@@ -30,8 +45,11 @@ struct InputMonitoringHelp: View {
         helpWindow = window
         window.title = "Input Monitoring"
         let content = InputMonitoringHelp()
-            .padding(18)
-            .frame(width: 370, alignment: .leading)
+            .padding(16)
+            .devicePanel()
+            .padding(12)
+            .frame(width: 392, alignment: .leading)
+            .background(DeviceTheme.background)
             .onReceive(model.$status) { [weak window] status in
                 if status != .permissionRequired { window?.close() }
             }

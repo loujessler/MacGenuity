@@ -42,19 +42,19 @@ struct QuadCast2SAdvancedControls: View {
             statusMessages
         }
         .padding(12)
-        .background(RoundedRectangle(cornerRadius: 8).fill(Color.gray.opacity(0.06)))
+        .devicePanel()
     }
 
     private var lightingHeader: some View {
         VStack(alignment: .leading, spacing: 6) {
             HStack {
-                Label("Advanced LampArray", systemImage: "lightbulb.led")
+                Label("LED lighting", systemImage: "lightbulb.led")
                     .font(.headline)
                 Spacer()
                 if viewModel.quadCast2SState.isAnimating {
-                    Label("STREAMING", systemImage: "wave.3.right.circle.fill")
-                        .font(.system(size: 9, weight: .bold))
-                        .foregroundStyle(.green)
+                    Label("Streaming", systemImage: "wave.3.right.circle")
+                        .font(.caption.weight(.medium))
+                        .foregroundStyle(DeviceTheme.caption)
                 } else if let mode = viewModel.quadCast2SState.lightingMode {
                     Label(
                         mode.title,
@@ -62,8 +62,8 @@ struct QuadCast2SAdvancedControls: View {
                             ? "wand.and.stars"
                             : "paintpalette"
                     )
-                    .font(.system(size: 10, weight: .medium))
-                    .foregroundStyle(.secondary)
+                    .font(.caption.weight(.medium))
+                    .foregroundStyle(DeviceTheme.caption)
                 }
             }
 
@@ -82,20 +82,16 @@ struct QuadCast2SAdvancedControls: View {
                     .font(.caption).foregroundStyle(.secondary)
             }
 
-            Text("Every LED is individually addressable. Animated effects are rendered on the Mac and sent as atomic 108-lamp frames.")
-                .font(.system(size: 10))
-                .foregroundStyle(.tertiary)
-                .fixedSize(horizontal: false, vertical: true)
         }
     }
 
     private func capabilityBadge(_ text: String, icon: String) -> some View {
         Label(text, systemImage: icon)
-            .font(.system(size: 9, weight: .medium))
-            .padding(.horizontal, 6)
+            .font(.caption)
+            .padding(.horizontal, 7)
             .padding(.vertical, 3)
-            .background(Capsule().fill(Color.accentColor.opacity(0.09)))
-            .foregroundStyle(.secondary)
+            .background(DeviceTheme.inset, in: Capsule())
+            .foregroundStyle(DeviceTheme.caption)
     }
 
     private var effectPicker: some View {

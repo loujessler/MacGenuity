@@ -89,7 +89,8 @@ struct MacGenuityApp: App {
         Window("Diagnostics", id: "diagnostics") {
             DiagnosticsWindow(viewModel: viewModel)
         }
-        .windowResizability(.contentSize)
+        .windowResizability(.contentMinSize)
+        .defaultSize(width: 760, height: 620)
         .defaultPosition(.center)
     }
 }
