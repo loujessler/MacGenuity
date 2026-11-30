@@ -1,0 +1,1 @@
+"NSInputMonitoringUsageDescription" = "MacGenuity uses Input Monitoring to read and control HyperX peripherals over USB HID: battery level, firmware info, RGB lighting, DPI profiles, and button mappings on supported mice. No keystrokes are recorded.";

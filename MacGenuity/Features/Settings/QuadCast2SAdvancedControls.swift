@@ -78,14 +78,14 @@ struct QuadCast2SAdvancedControls: View {
                     }
                 }
             } else {
-                Text(viewModel.quadCast2SState.errorMessage ?? "Waiting for the microphone’s lighting controller…")
+                Text(viewModel.quadCast2SState.errorMessage ?? String(localized: "Waiting for the microphone’s lighting controller…"))
                     .font(.caption).foregroundStyle(.secondary)
             }
 
         }
     }
 
-    private func capabilityBadge(_ text: String, icon: String) -> some View {
+    private func capabilityBadge(_ text: LocalizedStringKey, icon: String) -> some View {
         Label(text, systemImage: icon)
             .font(.caption)
             .padding(.horizontal, 7)
@@ -234,7 +234,7 @@ struct QuadCast2SAdvancedControls: View {
                     value: $configuration.speed,
                     range: 0.05...3,
                     step: 0.05,
-                    valueText: String(format: "%.2f×", configuration.speed)
+                    valueText: String(localized: "\(configuration.speed, format: .number.precision(.fractionLength(2)))×")
                 )
             }
 
@@ -282,7 +282,7 @@ struct QuadCast2SAdvancedControls: View {
                     value: $configuration.spread,
                     range: 0.25...6,
                     step: 0.25,
-                    valueText: String(format: "%.2f×", configuration.spread)
+                    valueText: String(localized: "\(configuration.spread, format: .number.precision(.fractionLength(2)))×")
                 )
             }
 
@@ -301,7 +301,7 @@ struct QuadCast2SAdvancedControls: View {
 
     private func valueSlider(
         icon: String,
-        label: String,
+        label: LocalizedStringKey,
         value: Binding<Double>,
         range: ClosedRange<Double>,
         step: Double,
@@ -444,7 +444,7 @@ struct QuadCast2SAdvancedControls: View {
                 value: $configuration.frameDuration,
                 range: 0.05...5,
                 step: 0.05,
-                valueText: String(format: "%.2fs", configuration.frameDuration)
+                valueText: String(localized: "\(configuration.frameDuration, format: .number.precision(.fractionLength(2))) s")
             )
         }
     }
@@ -778,7 +778,7 @@ private struct PalettePreset: Identifiable {
             ]
         ),
         PalettePreset(
-            name: "Ocean",
+            name: String(localized: "Ocean"),
             colors: [
                 RGBColor(red: 0, green: 35, blue: 110),
                 RGBColor(red: 0, green: 160, blue: 255),
@@ -786,7 +786,7 @@ private struct PalettePreset: Identifiable {
             ]
         ),
         PalettePreset(
-            name: "Aurora",
+            name: String(localized: "Aurora"),
             colors: [
                 RGBColor(red: 30, green: 255, blue: 120),
                 RGBColor(red: 0, green: 160, blue: 255),
@@ -794,7 +794,7 @@ private struct PalettePreset: Identifiable {
             ]
         ),
         PalettePreset(
-            name: "Ember",
+            name: String(localized: "Ember"),
             colors: [
                 RGBColor(red: 255, green: 20, blue: 0),
                 RGBColor(red: 255, green: 120, blue: 0),
@@ -802,7 +802,7 @@ private struct PalettePreset: Identifiable {
             ]
         ),
         PalettePreset(
-            name: "Ice",
+            name: String(localized: "Ice"),
             colors: [
                 RGBColor(red: 225, green: 250, blue: 255),
                 RGBColor(red: 80, green: 210, blue: 255),

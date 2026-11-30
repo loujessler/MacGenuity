@@ -67,7 +67,7 @@ final class DefaultHyperXProfile: DeviceProfile {
         let pid = Int(data[base + off + 4]) | (Int(data[base + off + 5]) << 8)
         let vid = Int(data[base + off + 6]) | (Int(data[base + off + 7]) << 8)
         guard pid != 0 || vid != 0 else {
-            throw HIDError.malformedReport(reason: "info report has zero VID/PID")
+            throw HIDError.malformedReport(reason: String(localized: "info report has zero VID/PID"))
         }
         let fw = "\(data[base + off + 0x0B]).\(data[base + off + 0x0A]).\(data[base + off + 9]).\(data[base + off + 8])"
 
@@ -104,7 +104,7 @@ final class DefaultHyperXProfile: DeviceProfile {
         let base = data.startIndex
         let percent = Int(data[base + off + 4])
         guard (0...100).contains(percent) else {
-            throw HIDError.malformedReport(reason: "battery percent out of range (\(percent))")
+            throw HIDError.malformedReport(reason: String(localized: "battery percent out of range (\(percent))"))
         }
         return BatteryState(percent: percent, isCharging: data[base + off + 5] != 0)
     }

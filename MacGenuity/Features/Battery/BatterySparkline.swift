@@ -53,10 +53,10 @@ struct BatterySparkline: View {
     }
 
     private func accessibilityText(samples: [BatterySample]) -> String {
-        guard let first = samples.first, let last = samples.last else { return "No samples" }
+        guard let first = samples.first, let last = samples.last else { return String(localized: "No samples") }
         let formatter = DateFormatter()
         formatter.dateStyle = .none
         formatter.timeStyle = .short
-        return "Battery from \(first.percent)% at \(formatter.string(from: first.date)) to \(last.percent)% at \(formatter.string(from: last.date))."
+        return String(localized: "Battery from \(first.percent)% at \(formatter.string(from: first.date)) to \(last.percent)% at \(formatter.string(from: last.date)).")
     }
 }

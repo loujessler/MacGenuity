@@ -97,14 +97,14 @@ final class QuadCastProfile: DeviceProfile {
         // Never called — `infoRequests()` returns an empty list, so the
         // device service skips the parse step. Throw to signal misuse if
         // a future caller bypasses the request list.
-        throw HIDError.malformedReport(reason: "QuadCast does not implement HID info parse")
+        throw HIDError.malformedReport(reason: String(localized: "QuadCast does not implement HID info parse"))
     }
 
     // MARK: - Battery (USB-powered, no battery)
 
     func batteryRequests() -> [ProfilePacket] { [] }
     func parseBattery(_ data: Data) throws -> BatteryState {
-        throw HIDError.malformedReport(reason: "QuadCast is USB-powered; no battery")
+        throw HIDError.malformedReport(reason: String(localized: "QuadCast is USB-powered; no battery"))
     }
 
     // MARK: - Generic mouse lighting / DPI (not applicable)

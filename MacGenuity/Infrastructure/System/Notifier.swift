@@ -46,8 +46,8 @@ final class Notifier {
         await ensureAuthorized()
 
         let content = UNMutableNotificationContent()
-        content.title = deviceName ?? "HyperX device"
-        content.body = "Battery is at \(percent)%."
+        content.title = deviceName ?? String(localized: "HyperX device")
+        content.body = String(localized: "Battery is at \(percent)%.")
         content.sound = .default
 
         let request = UNNotificationRequest(

@@ -1,0 +1,1 @@
+"NSInputMonitoringUsageDescription" = "MacGenuity utilise la surveillance de l’entrée pour accéder aux périphériques HyperX via USB HID. Cela permet de lire le niveau de batterie et la version du micrologiciel, et de régler l’éclairage RVB, les niveaux DPI et les boutons des souris compatibles. Aucune frappe au clavier n’est enregistrée.";

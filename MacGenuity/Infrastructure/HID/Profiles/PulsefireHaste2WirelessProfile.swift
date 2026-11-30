@@ -29,7 +29,7 @@ final class PulsefireHaste2WirelessProfile: DeviceProfile {
     }
 
     func infoRequests() -> [ProfilePacket] { [] }
-    func parseInfo(_ data: Data) throws -> MouseInfo { throw HIDError.unsupportedOperation("Device info") }
+    func parseInfo(_ data: Data) throws -> MouseInfo { throw HIDError.unsupportedOperation(String(localized: "Device info")) }
     func lightingPackets(target: LEDTarget, effect: LEDEffect, color: RGBColor,
                          brightness: Int, speed: Int) -> [ProfilePacket] { [] }
     func dpiPackets(profile: Int, dpi: Int, dpiColor: RGBColor) -> [ProfilePacket] { [] }

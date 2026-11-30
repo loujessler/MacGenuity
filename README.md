@@ -2,6 +2,7 @@
   <img src="MacGenuity/Resources/AppIcon.png" width="104" height="104" alt="">
 </p>
 <h1 align="center">MacGenuity</h1>
+<p align="center"><strong>English</strong> · <a href="README.de.md" lang="de">Deutsch</a> · <a href="README.fr.md" lang="fr">Français</a> · <a href="README.pt-BR.md" lang="pt-BR">Português (Brasil)</a> · <a href="README.ru.md" lang="ru">Русский</a></p>
 <p align="center"><strong>HyperX controls in your Mac’s menu bar.</strong></p>
 <p align="center">Check your mouse battery, DPI and lighting at a glance. Manage your microphone and configure supported devices in Settings.</p>
 <p align="center">
@@ -29,6 +30,8 @@
 1. Download the universal DMG. [Latest stable release](https://github.com/loujessler/MacGenuity/releases/latest)
 2. Open the DMG, drag **MacGenuity** to **Applications**, then launch it.
 3. Click the MacGenuity icon or battery ring in the menu bar. Open **Settings → Devices** to configure a connected device.
+
+MacGenuity follows your macOS language. To choose a different language for this app, open **System Settings → General → Language & Region → Applications**, add MacGenuity, select a language and relaunch it.
 
 To update, choose **More → Check for Updates…** from the menu bar, or use **Settings → General → Check for Updates…**. Sparkle verifies the signed feed and download. **General** also controls automatic checks and installation. Versions earlier than 0.4.0 use a one-time DMG upgrade.
 

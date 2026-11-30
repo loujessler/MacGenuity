@@ -1,0 +1,1 @@
+"NSInputMonitoringUsageDescription" = "MacGenuity benötigt die Eingabeüberwachung für den Zugriff auf HyperX-Geräte über USB HID. So kann es Akkustand und Firmware auslesen sowie RGB-Beleuchtung, DPI-Stufen und Tasten unterstützter Mäuse konfigurieren. Tastatureingaben werden nicht aufgezeichnet.";

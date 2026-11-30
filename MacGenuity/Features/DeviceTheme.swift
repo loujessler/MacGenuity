@@ -27,7 +27,7 @@ enum DeviceTheme {
 
     static func connectionLabel(for fingerprint: DeviceFingerprint) -> String? {
         guard fingerprint.isPulsefireHasteWireless else { return nil }
-        return fingerprint.isWiredPulsefireHaste ? "USB cable" : "Wireless receiver"
+        return fingerprint.isWiredPulsefireHaste ? String(localized: "USB cable") : String(localized: "Wireless receiver")
     }
 }
 

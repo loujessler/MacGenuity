@@ -43,7 +43,7 @@ struct InputMonitoringHelp: View {
                               backing: .buffered, defer: false)
         window.isReleasedWhenClosed = false
         helpWindow = window
-        window.title = "Input Monitoring"
+        window.title = String(localized: "Input Monitoring")
         let content = InputMonitoringHelp()
             .padding(16)
             .devicePanel()

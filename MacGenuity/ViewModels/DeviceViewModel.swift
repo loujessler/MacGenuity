@@ -184,7 +184,7 @@ final class DeviceViewModel: ObservableObject {
         deniedAccessState = state
         clearDeviceState()
         if accessState == .granted {
-            let message = "macOS denied access to the device. Reconnect it and try again."
+            let message = String(localized: "macOS denied access to the device. Reconnect it and try again.")
             lastError = message
             status = .error(message)
             return
@@ -489,7 +489,7 @@ final class DeviceViewModel: ObservableObject {
                                                    green: Int((Double(c.green) * scale).rounded()),
                                                    blue: Int((Double(c.blue) * scale).rounded())))
             }
-            lightingMessage = persist ? "Lighting saved" : "Previewing lighting…"
+            lightingMessage = persist ? String(localized: "Lighting saved") : String(localized: "Previewing lighting…")
             if persist {
                 if usesDirectMode(state) {
                     startKeepalive(color: state.effectiveColor)
@@ -515,7 +515,7 @@ final class DeviceViewModel: ObservableObject {
         } catch {
             guard generation == selectionGeneration,
                   lightingRevision == lightingGeneration else { return }
-            lightingMessage = "Lighting failed: \(error.localizedDescription)"
+            lightingMessage = String(localized: "Lighting failed: \(error.localizedDescription)")
             logger.error(.lighting, "applyLighting: \(error.localizedDescription)")
         }
     }
@@ -586,16 +586,16 @@ final class DeviceViewModel: ObservableObject {
             guard generation == selectionGeneration, revision == dpiSelectionRevision else { return }
             deviceStates.record(dpi: state, for: fingerprint)
             reportedDPI = state
-            dpiMessage = "DPI settings saved · active level \(state.activeProfile)"
+            dpiMessage = String(localized: "DPI settings saved · active level \(state.activeProfile)")
         } catch HIDError.notPermitted {
             guard generation == selectionGeneration else { return }
             await handleAccessDenied()
         } catch HIDError.deviceNotFound {
             guard generation == selectionGeneration, revision == dpiSelectionRevision else { return }
-            dpiMessage = "Mouse disconnected. Reconnect the receiver and try again."
+            dpiMessage = String(localized: "Mouse disconnected. Reconnect the receiver and try again.")
         } catch {
             guard generation == selectionGeneration, revision == dpiSelectionRevision else { return }
-            dpiMessage = "DPI settings failed: \(error.localizedDescription)"
+            dpiMessage = String(localized: "DPI settings failed: \(error.localizedDescription)")
             logger.error(.hid, "applyDPIBatch: \(error.localizedDescription)")
         }
     }
@@ -613,13 +613,13 @@ final class DeviceViewModel: ObservableObject {
             guard generation == selectionGeneration, revision == dpiSelectionRevision else { return }
             deviceStates.record(activeProfile: profile, dpi: dpi, for: fingerprint)
             reportedDPI = currentDeviceState.dpi
-            dpiMessage = "DPI level \(profile) set to \(dpi)"
+            dpiMessage = String(localized: "DPI level \(profile) set to \(dpi)")
         } catch HIDError.notPermitted {
             guard generation == selectionGeneration else { return }
             await handleAccessDenied()
         } catch {
             guard generation == selectionGeneration, revision == dpiSelectionRevision else { return }
-            dpiMessage = "DPI failed: \(error.localizedDescription)"
+            dpiMessage = String(localized: "DPI failed: \(error.localizedDescription)")
             logger.error(.hid, "applyDPI: \(error.localizedDescription)")
         }
     }
@@ -632,10 +632,10 @@ final class DeviceViewModel: ObservableObject {
         switch action {
         case .system(let muted):
             microphoneMessages[mic.id] = accepted && updated.isMuted == muted
-                ? nil : "Couldn’t confirm the macOS mute change."
+                ? nil : String(localized: "Couldn’t confirm the macOS mute change.")
         case .soloCastHardware(let muted):
             microphoneMessages[mic.id] = accepted && updated.hardwareMuted == muted
-                ? nil : "Couldn’t confirm the mute change. Check the SoloCast."
+                ? nil : String(localized: "Couldn’t confirm the mute change. Check the SoloCast.")
         }
     }
 
@@ -662,7 +662,7 @@ final class DeviceViewModel: ObservableObject {
         let scalar = Float(max(0, min(100, percent))) / 100.0
         let (ok, snapshot) = await microphoneIO.setVolume(scalar, for: mic)
         guard publishMicrophones(snapshot), microphones.contains(where: { $0.id == mic.id && $0.uid == mic.uid }) else { return }
-        microphoneMessages[mic.id] = ok ? nil : "Input volume cannot be changed through CoreAudio"
+        microphoneMessages[mic.id] = ok ? nil : String(localized: "Input volume cannot be changed through CoreAudio")
     }
 
     func quadCast2SLightingPreference(
@@ -710,8 +710,8 @@ final class DeviceViewModel: ObservableObject {
             try await quadCast2SService.applyLightingEffect(configuration)
             quadCast2SStates.record(preference, for: microphone)
             quadCast2SControlMessage = configuration.kind.isAnimated
-                ? "\(configuration.kind.title) is running"
-                : "\(configuration.kind.title) applied"
+                ? String(localized: "\(configuration.kind.title) is running")
+                : String(localized: "\(configuration.kind.title) applied")
             await refreshQuadCast2S()
         } catch is CancellationError {
             return
@@ -719,14 +719,14 @@ final class DeviceViewModel: ObservableObject {
             quadCast2SControlMessage = QuadCast2SError.notPermitted.localizedDescription
             await refreshQuadCast2S()
         } catch {
-            quadCast2SControlMessage = "Lighting failed: \(error.localizedDescription)"
+            quadCast2SControlMessage = String(localized: "Lighting failed: \(error.localizedDescription)")
             logger.error(.lighting, "QuadCast 2 S lighting: \(error.localizedDescription)")
         }
     }
 
     func stopQuadCast2SEffect() async {
         await quadCast2SService.stopLightingEffect()
-        quadCast2SControlMessage = "Effect paused on its current frame"
+        quadCast2SControlMessage = String(localized: "Effect paused on its current frame")
         await refreshQuadCast2S()
     }
 
@@ -737,7 +737,7 @@ final class DeviceViewModel: ObservableObject {
             var preference = quadCast2SStates.preference(for: microphone)
             preference.mode = .autonomous
             quadCast2SStates.record(preference, for: microphone)
-            quadCast2SControlMessage = "Device animation restored"
+            quadCast2SControlMessage = String(localized: "Device animation restored")
             await refreshQuadCast2S()
         } catch is CancellationError {
             return
@@ -745,7 +745,7 @@ final class DeviceViewModel: ObservableObject {
             quadCast2SControlMessage = QuadCast2SError.notPermitted.localizedDescription
             await refreshQuadCast2S()
         } catch {
-            quadCast2SControlMessage = "Lighting failed: \(error.localizedDescription)"
+            quadCast2SControlMessage = String(localized: "Lighting failed: \(error.localizedDescription)")
             logger.error(.lighting, "QuadCast 2 S autonomous mode: \(error.localizedDescription)")
         }
     }
@@ -778,17 +778,17 @@ final class DeviceViewModel: ObservableObject {
                 state.buttons.assignments.removeAll { existing in changes.contains { $0.button == existing.button } }
                 state.buttons.assignments.append(contentsOf: changes)
             }
-            buttonsMessage = "Button assignments applied"
+            buttonsMessage = String(localized: "Button assignments applied")
             return true
         } catch HIDError.notPermitted {
             guard generation == selectionGeneration else { return false }
             await handleAccessDenied()
         } catch HIDError.deviceNotFound {
             guard generation == selectionGeneration else { return false }
-            buttonsMessage = "Mouse disconnected. Reconnect the receiver and try again."
+            buttonsMessage = String(localized: "Mouse disconnected. Reconnect the receiver and try again.")
         } catch {
             guard generation == selectionGeneration else { return false }
-            buttonsMessage = "Buttons failed: \(error.localizedDescription)"
+            buttonsMessage = String(localized: "Buttons failed: \(error.localizedDescription)")
             logger.error(.hid, "applyButtonAssignments: \(error.localizedDescription)")
         }
         return false
@@ -831,14 +831,14 @@ final class DeviceViewModel: ObservableObject {
             return false
         } catch {
             if generation == selectionGeneration, revision == dpiSelectionRevision {
-                dpiMessage = "Couldn’t select DPI level: \(error.localizedDescription)"
+                dpiMessage = String(localized: "Couldn’t select DPI level: \(error.localizedDescription)")
             }
             return false
         }
         guard generation == selectionGeneration, revision == dpiSelectionRevision else { return false }
         deviceStates.update(fingerprint) { $0.dpi.activeProfile = profile }
         reportedDPI?.activeProfile = profile
-        dpiMessage = "DPI level \(profile) selected"
+        dpiMessage = String(localized: "DPI level \(profile) selected")
 
         // PF002 already has the indicator colour for this slot. Replacing its
         // frame bank to flash a colour would destroy effects set by another app.
@@ -878,7 +878,7 @@ final class DeviceViewModel: ObservableObject {
                 await self.handleAccessDenied()
             } catch {
                 guard let self, self.lightingGeneration == flashRevision else { return }
-                self.lightingMessage = "Couldn’t restore lighting: \(error.localizedDescription)"
+                self.lightingMessage = String(localized: "Couldn’t restore lighting: \(error.localizedDescription)")
             }
         }
         return true

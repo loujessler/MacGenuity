@@ -66,7 +66,7 @@ struct MenuContent: View {
                 .padding(12)
                 .devicePanel()
         case .error(let message):
-            statusPanel("Mouse unavailable", detail: message, systemImage: "exclamationmark.triangle")
+            statusPanel(String(localized: "Mouse unavailable"), detail: message, systemImage: "exclamationmark.triangle")
         case .unknown:
             HStack(spacing: 10) {
                 ProgressView().controlSize(.small)
@@ -77,7 +77,7 @@ struct MenuContent: View {
             .devicePanel()
         case .disconnected:
             if viewModel.microphones.isEmpty {
-                statusPanel("No devices connected", detail: "Connect a HyperX mouse or microphone.",
+                statusPanel(String(localized: "No devices connected"), detail: String(localized: "Connect a HyperX mouse or microphone."),
                             systemImage: "cable.connector")
             }
         }
@@ -153,7 +153,7 @@ struct MenuContent: View {
                 } ?? false
 
                 metric("Battery", icon: charging ? "bolt.fill" : "battery.50") {
-                    Text(battery.map { "\($0.percent)%" } ?? "—")
+                    Text(battery.map { String(localized: "\($0.percent)%") } ?? "—")
                         .monospacedDigit()
                     if charging || low {
                         Text(charging ? "Charging" : "Low battery")
@@ -161,14 +161,14 @@ struct MenuContent: View {
                             .foregroundStyle(low ? DeviceTheme.accent : DeviceTheme.caption)
                     }
                 }
-                .accessibilityValue(battery.map { "\($0.percent) percent" + (charging ? ", charging" : low ? ", low" : "") } ?? "Unavailable")
+                .accessibilityValue(battery.map { low ? String(localized: "Low battery, \($0.percent)%") : $0.accessibilityLabel } ?? String(localized: "Unavailable"))
             }
             if capabilities.contains(.dpiProfiles) {
                 let state = viewModel.reportedDPI
                 let dpi = state?.levels.first { $0.index == state?.activeProfile }?.dpi
                 if capabilities.contains(.battery) { metricDivider }
                 metric("DPI", icon: "scope") { Text(dpi.map(String.init) ?? "—").monospacedDigit() }
-                    .accessibilityValue(dpi.map(String.init) ?? "Unavailable")
+                    .accessibilityValue(dpi.map(String.init) ?? String(localized: "Unavailable"))
             }
             if capabilities.contains(.lighting) {
                 if !capabilities.isDisjoint(with: [.battery, .dpiProfiles]) { metricDivider }
@@ -183,7 +183,7 @@ struct MenuContent: View {
         Rectangle().fill(DeviceTheme.border).frame(width: 1, height: 42).accessibilityHidden(true)
     }
 
-    private func metric<Value: View>(_ title: String, icon: String, @ViewBuilder value: () -> Value) -> some View {
+    private func metric<Value: View>(_ title: LocalizedStringKey, icon: String, @ViewBuilder value: () -> Value) -> some View {
         VStack(alignment: .leading, spacing: 5) {
             Label(title, systemImage: icon)
                 .font(.caption.weight(.medium))
@@ -199,9 +199,9 @@ struct MenuContent: View {
     private var colourText: String {
         switch viewModel.wheelColour {
         case .single(let rgb): return "#" + rgb.hexString
-        case .multicolour: return "Multicolour"
-        case .off: return "Off"
-        case nil: return "Unavailable"
+        case .multicolour: return String(localized: "Multicolour")
+        case .off: return String(localized: "Off")
+        case nil: return String(localized: "Unavailable")
         }
     }
 

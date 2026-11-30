@@ -16,7 +16,7 @@ enum AppRelauncher {
                 reset.terminationHandler = { process in
                     Task { @MainActor in
                         guard process.terminationStatus == 0 else {
-                            reportFailure("macOS could not reset Input Monitoring. Open System Settings and remove the old MacGenuity entry.")
+                            reportFailure(String(localized: "macOS could not reset Input Monitoring. Open System Settings and remove the old MacGenuity entry."))
                             return
                         }
                         do { try restartAfterExit() }
@@ -59,7 +59,7 @@ enum AppRelauncher {
         inProgress = false
         FileLogger.shared.error(.app, "Relaunch failed: \(message)")
         let alert = NSAlert()
-        alert.messageText = "Couldn’t relaunch MacGenuity"
+        alert.messageText = String(localized: "Couldn’t relaunch MacGenuity")
         alert.informativeText = message
         NSApp.activate(ignoringOtherApps: true)
         alert.runModal()

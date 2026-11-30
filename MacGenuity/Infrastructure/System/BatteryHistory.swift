@@ -102,10 +102,10 @@ enum BatteryTrend {
 
     var label: String {
         switch self {
-        case .charging:    return "charging"
-        case .discharging: return "discharging"
-        case .stable:      return "stable"
-        case .rising:      return "rising"
+        case .charging:    return String(localized: "Battery charging")
+        case .discharging: return String(localized: "Battery discharging")
+        case .stable:      return String(localized: "Battery stable")
+        case .rising:      return String(localized: "Battery level rising")
         case .unknown:     return ""
         }
     }

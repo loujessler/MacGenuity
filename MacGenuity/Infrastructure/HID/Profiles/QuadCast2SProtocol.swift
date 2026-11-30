@@ -121,17 +121,17 @@ enum QuadCast2SProtocol {
         availableLampCount: Int = lampCount
     ) throws -> [Data] {
         guard !values.isEmpty else {
-            throw QuadCast2SError.invalidLightingFrame("no lamp values")
+            throw QuadCast2SError.invalidLightingFrame(String(localized: "no lamp values"))
         }
 
         let safeLampCount = max(0, min(Int(UInt16.max), availableLampCount))
         let normalized = values.map { $0.normalized() }
         let ids = Set(normalized.map(\.lampID))
         guard ids.count == normalized.count else {
-            throw QuadCast2SError.invalidLightingFrame("duplicate lamp IDs")
+            throw QuadCast2SError.invalidLightingFrame(String(localized: "duplicate lamp IDs"))
         }
         guard normalized.allSatisfy({ Int($0.lampID) < safeLampCount }) else {
-            throw QuadCast2SError.invalidLightingFrame("lamp ID is outside the array")
+            throw QuadCast2SError.invalidLightingFrame(String(localized: "lamp ID is outside the array"))
         }
 
         var reports: [Data] = []

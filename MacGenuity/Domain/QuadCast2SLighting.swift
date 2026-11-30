@@ -68,31 +68,31 @@ enum QuadCast2SEffectKind: String, CaseIterable, Identifiable, Codable {
 
     var title: String {
         switch self {
-        case .solid:       return "Solid"
-        case .colorCycle:  return "Colour cycle"
-        case .gradient:    return "Flowing gradient"
-        case .spectrum:    return "Spectrum"
-        case .wave:        return "Wave"
-        case .orbit:       return "Orbit"
-        case .breathing:   return "Breathing"
-        case .sparkle:     return "Sparkle"
-        case .custom:      return "Custom canvas"
-        case .frameAnimator: return "Frame animator"
+        case .solid:       return String(localized: "Solid")
+        case .colorCycle:  return String(localized: "Colour cycle")
+        case .gradient:    return String(localized: "Flowing gradient")
+        case .spectrum:    return String(localized: "Spectrum")
+        case .wave:        return String(localized: "Wave")
+        case .orbit:       return String(localized: "Orbit")
+        case .breathing:   return String(localized: "Breathing")
+        case .sparkle:     return String(localized: "Sparkle")
+        case .custom:      return String(localized: "Custom canvas")
+        case .frameAnimator: return String(localized: "Frame animator")
         }
     }
 
     var detail: String {
         switch self {
-        case .solid:       return "One colour across every LED"
-        case .colorCycle:  return "The entire microphone moves through your palette"
-        case .gradient:    return "A smooth palette mapped across the LED geometry"
-        case .spectrum:    return "A full animated hue wheel"
-        case .wave:        return "Travelling colour and brightness bands"
-        case .orbit:       return "A bright head with a fading spatial trail"
-        case .breathing:   return "A gentle whole-device pulse"
-        case .sparkle:     return "Independent deterministic twinkles"
-        case .custom:      return "Paint all 108 LEDs individually"
-        case .frameAnimator: return "Paint and animate a sequence of 108-LED frames"
+        case .solid:       return String(localized: "One colour across every LED")
+        case .colorCycle:  return String(localized: "The entire microphone moves through your palette")
+        case .gradient:    return String(localized: "A smooth palette mapped across the LED geometry")
+        case .spectrum:    return String(localized: "A full animated hue wheel")
+        case .wave:        return String(localized: "Travelling colour and brightness bands")
+        case .orbit:       return String(localized: "A bright head with a fading spatial trail")
+        case .breathing:   return String(localized: "A gentle whole-device pulse")
+        case .sparkle:     return String(localized: "Independent deterministic twinkles")
+        case .custom:      return String(localized: "Paint all 108 LEDs individually")
+        case .frameAnimator: return String(localized: "Paint and animate a sequence of 108-LED frames")
         }
     }
 
@@ -158,8 +158,8 @@ enum QuadCast2SFrameTransition: String, CaseIterable, Identifiable, Codable {
 
     var title: String {
         switch self {
-        case .hold:      return "Hold"
-        case .crossFade: return "Cross-fade"
+        case .hold:      return String(localized: "Hold")
+        case .crossFade: return String(localized: "Cross-fade")
         }
     }
 }
@@ -172,8 +172,8 @@ enum QuadCast2SFramePlayback: String, CaseIterable, Identifiable, Codable {
 
     var title: String {
         switch self {
-        case .loop:     return "Loop"
-        case .pingPong: return "Ping-pong"
+        case .loop:     return String(localized: "Loop")
+        case .pingPong: return String(localized: "Ping-pong")
         }
     }
 }
@@ -187,9 +187,9 @@ enum QuadCast2SEffectAxis: String, CaseIterable, Identifiable, Codable {
 
     var title: String {
         switch self {
-        case .around:   return "Around"
-        case .vertical: return "Vertical"
-        case .diagonal: return "Diagonal"
+        case .around:   return String(localized: "Around")
+        case .vertical: return String(localized: "Vertical")
+        case .diagonal: return String(localized: "Diagonal")
         }
     }
 

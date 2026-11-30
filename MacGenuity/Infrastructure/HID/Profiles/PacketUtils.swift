@@ -47,10 +47,10 @@ enum PacketUtils {
         let payloadEnd = min(off + packetSize, data.count)
         if !allowEmptyPayload, payloadStart < payloadEnd,
            data[(base + payloadStart)..<(base + payloadEnd)].allSatisfy({ $0 == 0 }) {
-            throw HIDError.malformedReport(reason: "empty payload after command")
+            throw HIDError.malformedReport(reason: String(localized: "empty payload after command"))
         }
         if minPayloadLength > 0, data.count < off + minPayloadLength {
-            throw HIDError.malformedReport(reason: "payload too short (\(data.count) < \(off + minPayloadLength))")
+            throw HIDError.malformedReport(reason: String(localized: "payload too short (\(data.count) < \(off + minPayloadLength))"))
         }
         return off
     }

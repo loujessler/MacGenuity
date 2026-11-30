@@ -260,7 +260,7 @@ actor QuadCast2SHardwareService: QuadCast2SService {
             }
         } catch {
             if !Task.isCancelled {
-                animationError = "Lighting animation stopped: \(error.localizedDescription)"
+                animationError = String(localized: "Lighting animation stopped: \(error.localizedDescription)")
                 logger.error(.lighting, animationError ?? "Lighting animation stopped")
             }
         }

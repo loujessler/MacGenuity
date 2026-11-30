@@ -247,10 +247,11 @@ private struct DevicesPane: View {
                 $0.product == fp.product && $0.locationID != fp.locationID
                     && (!fp.isPulsefireHasteWireless || $0.productID == fp.productID)
             }) else { return connection }
-            let portLabel = String(format: "USB port 0x%08X", port)
+            let portID = String(format: "0x%08X", port)
+            let portLabel = String(localized: "USB port \(portID)")
             return connection.map { "\($0) · \(portLabel)" } ?? portLabel
         case .microphone(let mic):
-            if mic.isDefaultInput { return "Default input" }
+            if mic.isDefaultInput { return String(localized: "Default input") }
             return mic.muteStatus
         }
     }
@@ -277,7 +278,7 @@ private struct DevicesPane: View {
     }
 
     private var placeholder: some View {
-        DeviceHeading(title: "No devices connected", context: "Connect a HyperX mouse or microphone.",
+        DeviceHeading(title: String(localized: "No devices connected"), context: String(localized: "Connect a HyperX mouse or microphone."),
                       systemImage: "cable.connector") {
             EmptyView()
         }
@@ -322,15 +323,15 @@ private struct HIDDeviceDetail: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 12) {
                 let active = viewModel.activeProfile.flatMap { $0.fingerprint.matchesAttachment(fingerprint) ? $0 : nil }
-                DeviceHeading(title: DeviceTheme.shortName(fingerprint.product.isEmpty ? "HyperX device" : fingerprint.product),
-                              context: DeviceTheme.connectionLabel(for: fingerprint) ?? (active == nil ? "Device settings" : "Mouse settings"),
+                DeviceHeading(title: DeviceTheme.shortName(fingerprint.product.isEmpty ? String(localized: "HyperX device") : fingerprint.product),
+                              context: DeviceTheme.connectionLabel(for: fingerprint) ?? (active == nil ? String(localized: "Device settings") : String(localized: "Mouse settings")),
                               systemImage: active != nil ? "computermouse" : ConfigurableDevice.hid(fingerprint).iconName) {
                     if active != nil, let battery = viewModel.battery {
                         Label("\(battery.percent)%", systemImage: battery.symbol)
                             .font(.headline.monospacedDigit())
                             .foregroundStyle(DeviceTheme.caption)
                             .fixedSize()
-                            .accessibilityLabel("Battery \(battery.percent) percent" + (battery.isCharging ? ", charging" : ""))
+                            .accessibilityLabel(battery.accessibilityLabel)
                     }
                 }
 
@@ -418,7 +419,7 @@ private struct BatteryHistorySection: View {
         VStack(alignment: .leading, spacing: 8) {
             if history.samples.count >= 2, let first = history.samples.first, let last = history.samples.last {
                 HStack {
-                    Text("Battery \(history.trend.label)").font(.callout)
+                    Text(history.trend.label).font(.callout)
                     Spacer()
                     Text("\(last.percent)%").monospacedDigit()
                 }
@@ -960,7 +961,7 @@ private struct SettingsSlider: View {
 /// chevrons — the user picks what they want to edit instead of being
 /// dumped into a wall of controls.
 private struct CollapsibleSection<Content: View>: View {
-    let title: String
+    let title: LocalizedStringKey
     let systemImage: String
     var onFirstExpansion: (() -> Void)? = nil
     @ViewBuilder let content: () -> Content
@@ -1181,7 +1182,7 @@ private struct MicrophoneDetail: View {
 
     private var header: some View {
         DeviceHeading(title: DeviceTheme.shortName(microphone.displayName),
-                      context: microphone.isDefaultInput ? "Default input" : "Microphone",
+                      context: microphone.isDefaultInput ? String(localized: "Default input") : String(localized: "Microphone"),
                       systemImage: "mic") {
             EmptyView()
         }
@@ -1277,7 +1278,7 @@ private struct MicrophoneDetail: View {
         }
     }
 
-    private func propertyRow(label: String, value: String) -> some View {
+    private func propertyRow(label: LocalizedStringKey, value: String) -> some View {
         HStack(alignment: .firstTextBaseline, spacing: 8) {
             Text(label)
                 .font(.caption)

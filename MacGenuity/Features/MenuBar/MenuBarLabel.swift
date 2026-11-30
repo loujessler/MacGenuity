@@ -18,10 +18,9 @@ struct MenuBarLabel: View {
             Image(systemName: "lock.shield")
                 .accessibilityLabel("MacGenuity requires Input Monitoring")
         } else if let battery = viewModel.battery, viewModel.status != .disconnected {
-            let label = "Battery \(battery.percent)%" + (battery.isCharging ? ", charging" : "")
             Image(nsImage: Self.batteryImage(battery, showPercent: settings.showBatteryPercent))
-                .accessibilityLabel(label)
-                .help(label)
+                .accessibilityLabel(battery.accessibilityLabel)
+                .help(battery.accessibilityLabel)
         } else {
             MacGenuityMark()
         }

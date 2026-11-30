@@ -17,13 +17,17 @@ struct MouseInfo: Equatable {
     var pairedMouseFirmware: String?
 
     var displayName: String {
-        name.isEmpty ? "HyperX mouse" : name
+        name.isEmpty ? String(localized: "HyperX mouse") : name
     }
 }
 
 struct BatteryState: Equatable {
     let percent: Int
     let isCharging: Bool
+
+    var accessibilityLabel: String {
+        isCharging ? String(localized: "Battery \(percent)%, charging") : String(localized: "Battery \(percent)%")
+    }
 
     var symbol: String {
         if isCharging { return "battery.100.bolt" }
@@ -67,7 +71,7 @@ struct MicrophoneInfo: Identifiable, Equatable {
     var hardwareMuted: Bool? = nil
 
     var displayName: String {
-        name.isEmpty ? "HyperX microphone" : name
+        name.isEmpty ? String(localized: "HyperX microphone") : name
     }
 
     var isSoloCast: Bool {
@@ -83,9 +87,9 @@ struct MicrophoneInfo: Identifiable, Equatable {
     }
 
     var muteStatus: String? {
-        if needsSystemUnmute { return "macOS muted" }
-        guard let muted = controlMuteState else { return isSoloCast ? "Touch sensor" : nil }
-        return muted ? "Muted" : (isSoloCast ? "Mic on" : "Live")
+        if needsSystemUnmute { return String(localized: "macOS muted") }
+        guard let muted = controlMuteState else { return isSoloCast ? String(localized: "Touch sensor") : nil }
+        return muted ? String(localized: "Muted") : (isSoloCast ? String(localized: "Mic on") : String(localized: "Live"))
     }
 
     func allows(_ action: MicrophoneMuteAction) -> Bool {
@@ -122,9 +126,9 @@ enum QuadCast2SLightingMode: String, Codable, Equatable {
 
     var title: String {
         switch self {
-        case .staticColor: return "Static colour"
-        case .hostEffect:  return "MacGenuity effect"
-        case .autonomous:  return "Device animation"
+        case .staticColor: return String(localized: "Static colour")
+        case .hostEffect:  return String(localized: "MacGenuity effect")
+        case .autonomous:  return String(localized: "Device animation")
         }
     }
 }
@@ -279,14 +283,14 @@ enum PresetColor: String, CaseIterable, Identifiable {
 
     var title: String {
         switch self {
-        case .red:    return "Red"
-        case .blue:   return "Blue"
-        case .yellow: return "Yellow"
-        case .green:  return "Green"
-        case .white:  return "White"
-        case .purple: return "Purple"
-        case .cyan:   return "Cyan"
-        case .orange: return "Orange"
+        case .red:    return String(localized: "Red")
+        case .blue:   return String(localized: "Blue")
+        case .yellow: return String(localized: "Yellow")
+        case .green:  return String(localized: "Green")
+        case .white:  return String(localized: "White")
+        case .purple: return String(localized: "Purple")
+        case .cyan:   return String(localized: "Cyan")
+        case .orange: return String(localized: "Orange")
         }
     }
 
@@ -312,9 +316,9 @@ enum LEDTarget: Int, CaseIterable, Identifiable, Codable {
     var id: Int { rawValue }
     var title: String {
         switch self {
-        case .logo:        return "Logo"
-        case .scrollWheel: return "Wheel"
-        case .both:        return "Both"
+        case .logo:        return String(localized: "Logo")
+        case .scrollWheel: return String(localized: "Wheel")
+        case .both:        return String(localized: "Both")
         }
     }
 }
@@ -331,14 +335,14 @@ enum LEDEffect: Int, CaseIterable, Identifiable, Codable {
     var id: Int { rawValue }
     var name: String {
         switch self {
-        case .staticColor: return "Static"
-        case .spectrumAlt: return "Spectrum alt"
-        case .spectrum:    return "Spectrum"
-        case .breathing:   return "Breathing"
-        case .triggerFade: return "Trigger fade"
+        case .staticColor: return String(localized: "Static")
+        case .spectrumAlt: return String(localized: "Spectrum alt")
+        case .spectrum:    return String(localized: "Spectrum")
+        case .breathing:   return String(localized: "Breathing")
+        case .triggerFade: return String(localized: "Trigger fade")
         }
     }
-    var title: String { isVerified ? name : "\(name) (experimental)" }
+    var title: String { isVerified ? name : String(localized: "\(name) (experimental)") }
     /// Whether this effect is confirmed against captured NGENUITY traffic.
     var isVerified: Bool { self == .staticColor }
 
@@ -356,9 +360,9 @@ enum LEDMode: String, CaseIterable, Identifiable, Codable {
     var id: String { rawValue }
     var title: String {
         switch self {
-        case .off:          return "Off"
-        case .static:       return "Static"
-        case .experimental: return "Experimental"
+        case .off:          return String(localized: "Off")
+        case .static:       return String(localized: "Static")
+        case .experimental: return String(localized: "Experimental")
         }
     }
 }
@@ -388,12 +392,12 @@ enum PhysicalButton: Int, CaseIterable, Identifiable, Codable {
     var id: Int { rawValue }
     var title: String {
         switch self {
-        case .left:        return "Left click"
-        case .right:       return "Right click"
-        case .middle:      return "Middle click"
-        case .sideForward: return "Side forward"
-        case .sideBack:    return "Side back"
-        case .dpiToggle:   return "DPI toggle"
+        case .left:        return String(localized: "Left click")
+        case .right:       return String(localized: "Right click")
+        case .middle:      return String(localized: "Middle click")
+        case .sideForward: return String(localized: "Side forward")
+        case .sideBack:    return String(localized: "Side back")
+        case .dpiToggle:   return String(localized: "DPI toggle")
         }
     }
 
@@ -432,8 +436,8 @@ enum ButtonAction: Codable, Equatable, Hashable {
 
         var title: String {
             switch self {
-            case .back:    return "Legacy shortcut (⌘[)"
-            case .forward: return "Legacy shortcut (⌘])"
+            case .back:    return String(localized: "Legacy shortcut (⌘[)")
+            case .forward: return String(localized: "Legacy shortcut (⌘])")
             }
         }
     }
@@ -443,11 +447,11 @@ enum ButtonAction: Codable, Equatable, Hashable {
         var id: Int { rawValue }
         var title: String {
             switch self {
-            case .left:    return "Left click"
-            case .right:   return "Right click"
-            case .middle:  return "Middle click"
-            case .forward: return "Forward"
-            case .back:    return "Back"
+            case .left:    return String(localized: "Left click")
+            case .right:   return String(localized: "Right click")
+            case .middle:  return String(localized: "Middle click")
+            case .forward: return String(localized: "Forward")
+            case .back:    return String(localized: "Back")
             }
         }
     }
@@ -458,13 +462,13 @@ enum ButtonAction: Codable, Equatable, Hashable {
         var id: Int { rawValue }
         var title: String {
             switch self {
-            case .playPause:  return "Play / pause"
-            case .stop:       return "Stop"
-            case .previous:   return "Previous track"
-            case .next:       return "Next track"
-            case .mute:       return "Mute"
-            case .volumeDown: return "Volume down"
-            case .volumeUp:   return "Volume up"
+            case .playPause:  return String(localized: "Play / pause")
+            case .stop:       return String(localized: "Stop")
+            case .previous:   return String(localized: "Previous track")
+            case .next:       return String(localized: "Next track")
+            case .mute:       return String(localized: "Mute")
+            case .volumeDown: return String(localized: "Volume down")
+            case .volumeUp:   return String(localized: "Volume up")
             }
         }
     }
@@ -482,8 +486,8 @@ enum ButtonAction: Codable, Equatable, Hashable {
     var title: String {
         switch self {
         case .mouseButton(let c): return c.title
-        case .media(let c):       return "Media: \(c.title)"
-        case .dpiToggle:          return "DPI cycle"
+        case .media(let c):       return String(localized: "Media: \(c.title)")
+        case .dpiToggle:          return String(localized: "DPI cycle")
         case .macNavigation(let shortcut): return shortcut.title
         }
     }

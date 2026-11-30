@@ -6,7 +6,7 @@ struct MicrophoneMuteControls: View {
 
     var body: some View {
         HStack(spacing: 8) {
-            Text(microphone.muteStatus ?? "Mute unavailable")
+            Text(microphone.muteStatus ?? String(localized: "Mute unavailable"))
                 .font(.caption).foregroundStyle(DeviceTheme.caption)
             if microphone.needsSystemUnmute && microphone.canSetMute {
                 Button("Unmute in macOS") {

@@ -4,6 +4,10 @@ All notable changes to MacGenuity are documented in this file.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.1.0] — 2026-11-30
+
+- The menu, Settings, Diagnostics, notifications and permission prompts follow the macOS app language. MacGenuity and its README are available in English, German, French, Brazilian Portuguese and Russian.
+
 ## [1.0.8] — 2026-11-29
 
 - Mouse settings open faster, including while a microphone is being polled. Collapsed sections preserve draft DPI, lighting and button settings without laying out their controls.

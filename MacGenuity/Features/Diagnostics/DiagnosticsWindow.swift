@@ -102,7 +102,7 @@ struct DiagnosticsWindow: View {
     private func candidateRow(_ candidate: DiagnosticsCandidate) -> some View {
         VStack(alignment: .leading, spacing: 4) {
             HStack(spacing: 6) {
-                Text(candidate.fingerprint.product.isEmpty ? "(unnamed)" : candidate.fingerprint.product)
+                Text(candidate.fingerprint.product.isEmpty ? String(localized: "(unnamed)") : candidate.fingerprint.product)
                     .font(.callout.weight(.medium))
                 Spacer()
                 if let resolved = candidate.resolvedProfile {
@@ -131,7 +131,7 @@ struct DiagnosticsWindow: View {
                     .font(.headline)
                     .accessibilityAddTraits(.isHeader)
                 Spacer()
-                Text(viewModel.activeProfile?.fingerprint.product ?? "Connect a supported mouse to send")
+                Text(viewModel.activeProfile?.fingerprint.product ?? String(localized: "Connect a supported mouse to send"))
                     .font(.caption)
                     .foregroundStyle(DeviceTheme.caption)
             }
@@ -204,11 +204,11 @@ struct DiagnosticsWindow: View {
     private func sendRaw() async {
         guard let target = viewModel.activeProfile?.fingerprint, sendResult != .sending else { return }
         guard var bytes = Data.parseHex(rawHex) else {
-            sendResult = .failure("Could not parse hex. Use space- or comma-separated hex bytes.")
+            sendResult = .failure(String(localized: "Could not parse hex. Use space- or comma-separated hex bytes."))
             return
         }
         guard bytes.count <= HIDTransport.packetSize else {
-            sendResult = .failure("Packets can contain up to 64 bytes.")
+            sendResult = .failure(String(localized: "Packets can contain up to 64 bytes."))
             return
         }
         // Short commands are zero-padded; never silently truncate a command.

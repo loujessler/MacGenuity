@@ -210,7 +210,7 @@ actor HyperXDeviceService: DeviceService {
         }
 
         guard profile.capabilities.contains(.lighting) else {
-            throw HIDError.unsupportedOperation("Lighting")
+            throw HIDError.unsupportedOperation(String(localized: "Lighting"))
         }
         for packet in profile.lightingPackets(target: target, effect: effect, color: color,
                                               brightness: brightness, speed: speed) {
@@ -239,7 +239,7 @@ actor HyperXDeviceService: DeviceService {
             throw HIDError.deviceNotFound
         }
         guard active.capabilities.contains(.dpiProfiles) else {
-            throw HIDError.unsupportedOperation("DPI")
+            throw HIDError.unsupportedOperation(String(localized: "DPI"))
         }
 
         let packets = active.dpiPackets(profile: profile, dpi: dpi,
@@ -261,7 +261,7 @@ actor HyperXDeviceService: DeviceService {
             throw HIDError.deviceNotFound
         }
         guard active.capabilities.contains(.dpiProfiles) else {
-            throw HIDError.unsupportedOperation("DPI")
+            throw HIDError.unsupportedOperation(String(localized: "DPI"))
         }
 
         try send(active.selectDPIPacket(profile), transport: transport)
@@ -326,7 +326,7 @@ actor HyperXDeviceService: DeviceService {
             throw HIDError.deviceNotFound
         }
         guard active.capabilities.contains(.dpiProfiles) else {
-            throw HIDError.unsupportedOperation("DPI")
+            throw HIDError.unsupportedOperation(String(localized: "DPI"))
         }
 
         let packets = active.dpiBatchPackets(levels: levels, activeProfile: activeProfile)
@@ -351,7 +351,7 @@ actor HyperXDeviceService: DeviceService {
             throw HIDError.deviceNotFound
         }
         guard active.capabilities.contains(.buttons) else {
-            throw HIDError.unsupportedOperation("Button assignments")
+            throw HIDError.unsupportedOperation(String(localized: "Button assignments"))
         }
 
         let packets = try assignments.flatMap { assignment -> [ProfilePacket] in

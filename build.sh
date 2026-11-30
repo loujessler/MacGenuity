@@ -62,6 +62,7 @@ mkdir -p "${APP_BUNDLE}/Contents/Resources"
 install -m 0644 "${SRC_DIR}/Resources/Info.plist" "${APP_BUNDLE}/Contents/Info.plist"
 
 # Copy resource files
+cp -R "${SRC_DIR}"/Resources/*.lproj "${APP_BUNDLE}/Contents/Resources/"
 cp "${SRC_DIR}/Resources/donations.json" "${APP_BUNDLE}/Contents/Resources/donations.json"
 
 # Optional menu-bar icon. The app loads MenuBarIcon.pdf or

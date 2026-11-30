@@ -36,7 +36,7 @@ enum ConfigurableDevice: Identifiable, Hashable {
     var displayName: String {
         switch self {
         case .hid(let fp, _):
-            return fp.product.isEmpty ? "Unnamed HyperX" : fp.product
+            return fp.product.isEmpty ? String(localized: "Unnamed HyperX") : fp.product
         case .microphone(let m):
             return m.displayName
         }
@@ -70,10 +70,10 @@ enum ConfigurableDevice: Identifiable, Hashable {
 
         var title: String {
             switch self {
-            case .mouse:      return "Mice"
-            case .microphone: return "Microphones"
-            case .headset:    return "Headsets"
-            case .other:      return "Other"
+            case .mouse:      return String(localized: "Mice")
+            case .microphone: return String(localized: "Microphones")
+            case .headset:    return String(localized: "Headsets")
+            case .other:      return String(localized: "Other")
             }
         }
     }
