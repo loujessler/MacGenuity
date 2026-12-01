@@ -17,7 +17,7 @@
 
 ![MacGenuity im dunklen und hellen Erscheinungsbild. Die Pulsefire Haste Wireless lädt über USB, das SoloCast ist stummgeschaltet.](docs/menu-preview.png)
 
-<p align="center"><sub>MacGenuity 1.0.7</sub></p>
+<p align="center"><sub>MacGenuity 1.1.2</sub></p>
 
 ## Funktionen
 

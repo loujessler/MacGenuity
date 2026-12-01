@@ -1,3 +1,5 @@
+import AppKit
+import Combine
 import Foundation
 
 private final class SilentLogger: LoggerType {
@@ -12,6 +14,8 @@ private final class FakeDeviceService: DeviceService {
     var battery: BatteryState? = BatteryState(percent: 60, isCharging: false)
     var dpi: DeviceDPIState?
     var wheelColour: WheelColour?
+    var snapshotError: HIDError?
+    var disconnectCount = 0
     var probeError: HIDError?
     var hasteConnections: [String: HasteConnection] = [:]
     var probeCount = 0
@@ -39,7 +43,7 @@ private final class FakeDeviceService: DeviceService {
     func probe() async throws -> DeviceSnapshot {
         probeCount += 1
         if let probeError { throw probeError }
-        return DeviceSnapshot(info: nil, battery: battery, error: nil, dpi: dpi, wheelColour: wheelColour)
+        return DeviceSnapshot(info: nil, battery: battery, error: snapshotError, dpi: dpi, wheelColour: wheelColour)
     }
     func availableDevices() -> [DeviceFingerprint] { devices }
     func hasteConnection(for fingerprint: DeviceFingerprint) async -> HasteConnection? {
@@ -76,7 +80,7 @@ private final class FakeDeviceService: DeviceService {
     func diagnosticsCandidates() -> [DiagnosticsCandidate] { [] }
     func sendRawPacket(_ bytes: Data, to fingerprint: DeviceFingerprint, sendKind: ProfilePacket.SendKind,
                        receiveKind: ProfilePacket.ReceiveKind) async throws -> Data? { nil }
-    func disconnect() async {}
+    func disconnect() async { disconnectCount += 1 }
 }
 
 private final class FakeAudioService: AudioService {
@@ -384,6 +388,21 @@ enum ViewModelTests {
         NotificationCenter.default.post(name: .hidDevicesChanged, object: nil)
         try await waitUntil { viewModel.activeProfile != nil }
         precondition(viewModel.activeProfile?.fingerprint == fingerprint)
+        // USB may resume after the wake notification without another matching callback.
+        service.devices = [soloCast, otherMouse]
+        NSWorkspace.shared.notificationCenter.post(name: NSWorkspace.didWakeNotification, object: nil)
+        try await waitUntil { service.disconnectCount == 1 && viewModel.status == .disconnected }
+        service.devices.append(fingerprint)
+        service.battery = nil
+        service.snapshotError = .mouseAsleep
+        try await waitUntil { viewModel.mouseAsleep && viewModel.activeProfile?.fingerprint == fingerprint }
+        precondition(viewModel.status == .connected && viewModel.battery == nil && !viewModel.microphones.isEmpty,
+                     "A sleeping mouse must keep its own tray panel alongside the microphone")
+        service.snapshotError = nil
+        service.battery = BatteryState(percent: 72, isCharging: false)
+        NSWorkspace.shared.notificationCenter.post(name: NSWorkspace.didWakeNotification, object: nil)
+        try await waitUntil { service.disconnectCount == 2 && viewModel.battery?.percent == 72 }
+        precondition(!viewModel.mouseAsleep && service.permissionRequests == 1 && service.lightingCommits.isEmpty)
         let probes = service.probeCount
         try await testMicrophoneMute(viewModel, audio: audio)
         await viewModel.setMicrophoneVolume(50, for: audio.microphones[0])
@@ -401,13 +420,19 @@ enum ViewModelTests {
         await viewModel.refresh()
         precondition(service.probeCount == deniedProbes, "Do not repeatedly open a denied vendor interface")
         precondition(viewModel.status == .permissionRequired && viewModel.activeProfile == nil && viewModel.battery == nil)
+        var deniedAfterWake = false
+        let statusObserver = viewModel.$status.dropFirst().sink { deniedAfterWake = $0 == .permissionRequired }
+        NSWorkspace.shared.notificationCenter.post(name: NSWorkspace.didWakeNotification, object: nil)
+        try await waitUntil { deniedAfterWake }
+        statusObserver.cancel()
+        precondition(permissionWindows == windowsBeforeDenial + 1 && service.permissionRequests == 1)
         service.probeError = nil
         precondition(viewModel.microphones.count == 1, "HID permission must not hide SoloCast")
         var reattached = fingerprint
         reattached.registryEntryID = 2
         service.devices = [soloCast, reattached]
         await viewModel.refresh()
-        precondition(service.probeCount == deniedProbes + 1 && viewModel.status == .connected,
+        precondition(service.probeCount == deniedProbes + 2 && viewModel.status == .connected,
                      "Retry the reattached receiver even if discovery never saw the gap")
         service.probeError = .notPermitted
         await viewModel.refresh()
@@ -505,6 +530,9 @@ enum ViewModelTests {
         precondition(service.probeCount == probesAfterControlDenial && permissionWindows == windowsBeforeControl,
                      "A device-level refusal with a valid grant must wait for reconnection without requesting access")
         service.lightingError = nil
+        NSWorkspace.shared.notificationCenter.post(name: NSWorkspace.didWakeNotification, object: nil)
+        try await waitUntil { viewModel.status == .connected && service.probeCount > probesAfterControlDenial }
+        precondition(permissionWindows == windowsBeforeControl && store.state(for: fingerprint).lighting == previousLighting)
 
         let casts = [UInt32(11), 12].map { id in
             MicrophoneInfo(id: id, name: "HyperX QuadCast 2 S", manufacturer: "HyperX", uid: "mic-\(id)",

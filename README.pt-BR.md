@@ -17,7 +17,7 @@
 
 ![MacGenuity nos modos escuro e claro, mostrando um Pulsefire Haste Wireless carregando por USB e um SoloCast silenciado.](docs/menu-preview.png)
 
-<p align="center"><sub>MacGenuity 1.0.7</sub></p>
+<p align="center"><sub>MacGenuity 1.1.2</sub></p>
 
 ## Recursos
 

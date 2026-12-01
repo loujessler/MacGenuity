@@ -35,18 +35,24 @@ struct DiagnosticsWindow: View {
 
     var body: some View {
         VSplitView {
-            ScrollView {
-                VStack(alignment: .leading, spacing: 12) {
-                    candidatesSection
-                    rawSenderSection
+            ViewThatFits(in: .vertical) {
+                toolsSection
+                ScrollViewReader { proxy in
+                    ScrollView { toolsSection.id("diagnostic-tools") }
+                        .task(id: sendResult) {
+                            switch sendResult {
+                            case .sent, .response, .failure:
+                                proxy.scrollTo("diagnostic-tools", anchor: .bottom)
+                            case .idle, .sending:
+                                break
+                            }
+                        }
                 }
-                .padding(12)
-                .frame(maxWidth: .infinity, alignment: .leading)
             }
-            .frame(minHeight: 280)
+            .frame(minHeight: 300, idealHeight: 390)
 
             logsSection
-                .frame(minHeight: 200)
+                .frame(minHeight: 180, idealHeight: 210)
         }
         .frame(minWidth: 660, minHeight: 520)
         .background(DeviceTheme.background)
@@ -59,14 +65,30 @@ struct DiagnosticsWindow: View {
         .onChange(of: viewModel.activeProfile?.fingerprint) { _ in sendResult = .idle }
     }
 
+    private var toolsSection: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            candidatesSection
+            rawSenderSection.fixedSize(horizontal: false, vertical: true)
+        }
+        .padding(.horizontal, 16)
+        .padding(.vertical, 12)
+    }
+
+    private func sectionHeading(_ title: LocalizedStringKey, icon: String) -> some View {
+        Label {
+            Text(title).font(.headline)
+        } icon: {
+            Image(systemName: icon).foregroundStyle(DeviceTheme.accent)
+        }
+        .accessibilityAddTraits(.isHeader)
+    }
+
     // MARK: - Candidates
 
     private var candidatesSection: some View {
-        VStack(alignment: .leading, spacing: 10) {
+        VStack(alignment: .leading, spacing: 12) {
             HStack {
-                Label("HID interfaces", systemImage: "cable.connector")
-                    .font(.headline)
-                    .accessibilityAddTraits(.isHeader)
+                sectionHeading("HID interfaces", icon: "cable.connector")
                 Spacer()
                 if let active = viewModel.activeProfile {
                     Label(active.identifier, systemImage: "checkmark.seal")
@@ -85,24 +107,37 @@ struct DiagnosticsWindow: View {
                 .accessibilityLabel("Scan HID interfaces")
                 .help("Scan HID interfaces")
             }
-            if candidates.isEmpty {
-                Text("No HyperX HID interfaces detected.")
-                    .font(.callout)
-                    .foregroundStyle(DeviceTheme.caption)
-            } else {
-                ForEach(candidates) { candidate in
-                    candidateRow(candidate)
+            ScrollView {
+                if candidates.isEmpty {
+                    Text("No HyperX HID interfaces detected.")
+                        .font(.callout)
+                        .foregroundStyle(DeviceTheme.caption)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(12)
+                } else {
+                    VStack(alignment: .leading, spacing: 0) {
+                        ForEach(candidates) { candidate in
+                            if candidate.id != candidates.first?.id { Divider() }
+                            candidateRow(candidate)
+                        }
+                    }
                 }
             }
+            .frame(minHeight: 48, idealHeight: 48)
+            .background(DeviceTheme.inset, in: RoundedRectangle(cornerRadius: 8))
         }
-        .padding(12)
+        .padding(16)
         .devicePanel()
     }
 
     private func candidateRow(_ candidate: DiagnosticsCandidate) -> some View {
-        VStack(alignment: .leading, spacing: 4) {
+        let fp = candidate.fingerprint
+        let usb = String(format: "%04X:%04X", fp.vendorID, fp.productID)
+        let usage = String(format: "%04X:%04X", fp.usagePage, fp.usage)
+        let reports = "\(fp.maxInput)/\(fp.maxOutput)/\(fp.maxFeature)"
+        return VStack(alignment: .leading, spacing: 4) {
             HStack(spacing: 6) {
-                Text(candidate.fingerprint.product.isEmpty ? String(localized: "(unnamed)") : candidate.fingerprint.product)
+                Text(fp.product.isEmpty ? String(localized: "(unnamed)") : fp.product)
                     .font(.callout.weight(.medium))
                 Spacer()
                 if let resolved = candidate.resolvedProfile {
@@ -113,45 +148,30 @@ struct DiagnosticsWindow: View {
                     Text("No profile").font(.caption).foregroundStyle(DeviceTheme.caption)
                 }
             }
-            Text(candidate.summary)
+            Text("VID/PID \(usb) · Usage page/ID \(usage) · Reports (in/out/feature) \(reports)")
                 .font(.caption.monospaced())
                 .foregroundStyle(DeviceTheme.caption)
                 .textSelection(.enabled)
         }
-        .padding(9)
-        .background(DeviceTheme.inset, in: RoundedRectangle(cornerRadius: 7))
+        .padding(.horizontal, 12)
+        .padding(.vertical, 8)
     }
 
     // MARK: - Raw sender
 
     private var rawSenderSection: some View {
-        VStack(alignment: .leading, spacing: 10) {
+        VStack(alignment: .leading, spacing: 12) {
             HStack {
-                Label("Raw packet sender", systemImage: "terminal")
-                    .font(.headline)
-                    .accessibilityAddTraits(.isHeader)
+                sectionHeading("Raw packet sender", icon: "terminal")
                 Spacer()
                 Text(viewModel.activeProfile?.fingerprint.product ?? String(localized: "Connect a supported mouse to send"))
                     .font(.caption)
                     .foregroundStyle(DeviceTheme.caption)
             }
 
-            HStack(spacing: 12) {
-                Picker("Send", selection: $sendKind) {
-                    Text("Output").tag(ProfilePacket.SendKind.output)
-                    Text("Feature").tag(ProfilePacket.SendKind.feature)
-                }
-                .pickerStyle(.segmented)
-                .fixedSize()
-
-                Picker("Receive", selection: $receiveKind) {
-                    Text("Input").tag(ProfilePacket.ReceiveKind.input)
-                    Text("Feature").tag(ProfilePacket.ReceiveKind.feature)
-                    Text("None").tag(ProfilePacket.ReceiveKind.none)
-                }
-                .pickerStyle(.segmented)
-                .fixedSize()
-                Spacer()
+            ViewThatFits(in: .horizontal) {
+                packetPickers.pickerStyle(.segmented)
+                packetPickers.pickerStyle(.menu)
             }
 
             HStack(spacing: 8) {
@@ -190,6 +210,7 @@ struct DiagnosticsWindow: View {
                     }
                     Text(response.hexString)
                         .font(.system(size: 11, design: .monospaced))
+                        .fixedSize(horizontal: false, vertical: true)
                         .textSelection(.enabled)
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .padding(8)
@@ -197,8 +218,23 @@ struct DiagnosticsWindow: View {
                 }
             }
         }
-        .padding(12)
+        .padding(16)
         .devicePanel()
+    }
+
+    private var packetPickers: some View {
+        HStack(spacing: 16) {
+            Picker("Send", selection: $sendKind) {
+                Text("Output").tag(ProfilePacket.SendKind.output)
+                Text("Feature").tag(ProfilePacket.SendKind.feature)
+            }
+            Picker("Receive", selection: $receiveKind) {
+                Text("Input").tag(ProfilePacket.ReceiveKind.input)
+                Text("Feature").tag(ProfilePacket.ReceiveKind.feature)
+                Text("None").tag(ProfilePacket.ReceiveKind.none)
+            }
+        }
+        .fixedSize()
     }
 
     private func sendRaw() async {
@@ -233,9 +269,7 @@ struct DiagnosticsWindow: View {
     private var logsSection: some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack {
-                Label("Live logs", systemImage: "list.bullet.rectangle")
-                    .font(.headline)
-                    .accessibilityAddTraits(.isHeader)
+                sectionHeading("Live logs", icon: "list.bullet.rectangle")
                 Spacer()
 
                 Button("Copy") {
@@ -276,7 +310,6 @@ struct DiagnosticsWindow: View {
                 }
                 .fixedSize()
             }
-            .controlSize(.small)
 
             ScrollViewReader { proxy in
                 ScrollView {
@@ -285,19 +318,19 @@ struct DiagnosticsWindow: View {
                             Text("No log entries match these filters.")
                                 .font(.callout)
                                 .foregroundStyle(DeviceTheme.caption)
-                                .padding(8)
+                                .frame(maxWidth: .infinity, alignment: .leading)
                         }
                         ForEach(filteredEntries) { entry in
                             Text(format(entry))
                                 .font(.caption.monospaced())
                                 .foregroundStyle(color(for: entry.level))
                                 .frame(maxWidth: .infinity, alignment: .leading)
-                                .padding(.horizontal, 8)
-                                .padding(.vertical, 1)
+                                .padding(.vertical, 2)
                                 .id(entry.id)
                                 .textSelection(.enabled)
                         }
                     }
+                    .padding(10)
                 }
                 .onChange(of: filteredEntries.last?.id) { newID in
                     guard let newID else { return }
@@ -308,9 +341,10 @@ struct DiagnosticsWindow: View {
             }
             .background(DeviceTheme.inset, in: RoundedRectangle(cornerRadius: 7))
         }
-        .padding(12)
+        .padding(16)
         .devicePanel()
-        .padding(12)
+        .padding(.horizontal, 16)
+        .padding(.vertical, 12)
     }
 
     private var filteredEntries: [LogEntry] {

@@ -17,7 +17,7 @@
 
 ![MacGenuity в тёмном и светлом оформлении. Мышь Pulsefire Haste Wireless заряжается по USB, микрофон SoloCast заглушён.](docs/menu-preview.png)
 
-<p align="center"><sub>На снимке экрана — MacGenuity 1.0.7</sub></p>
+<p align="center"><sub>На снимке экрана — MacGenuity 1.1.2</sub></p>
 
 ## Возможности
 

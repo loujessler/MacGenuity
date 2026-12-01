@@ -371,6 +371,7 @@
 "Volume up" = "Lauter";
 "Waiting for the microphone’s lighting controller…" = "Warten auf den Beleuchtungscontroller des Mikrofons…";
 "Waiting for the mouse receiver." = "Warten auf den Mausempfänger.";
+"VID/PID %@ · Usage page/ID %@ · Reports (in/out/feature) %@" = "VID/PID %@ · Usage-Seite/ID %@ · Reports (Eingang/Ausgang/Feature) %@";
 "Warn" = "Warnung";
 "Wave" = "Welle";
 "Wheel" = "Mausrad";

@@ -17,7 +17,7 @@
 
 ![MacGenuity en modes sombre et clair, avec une Pulsefire Haste Wireless en charge par USB et un SoloCast dont le son est coupé.](docs/menu-preview.png)
 
-<p align="center"><sub>MacGenuity 1.0.7</sub></p>
+<p align="center"><sub>MacGenuity 1.1.2</sub></p>
 
 ## Fonctionnalités
 

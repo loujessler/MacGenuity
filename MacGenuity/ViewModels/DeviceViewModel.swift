@@ -6,6 +6,7 @@
 //  Heavy work runs in the actor-isolated `DeviceService`.
 //
 
+import AppKit
 import Combine
 import Foundation
 import SwiftUI
@@ -62,6 +63,8 @@ final class DeviceViewModel: ObservableObject {
     private var requestedInputMonitoring = false
     private var deniedAccessState: HIDAccessState?
     private var hidObserver: AnyCancellable?
+    private var wakeObserver: AnyCancellable?
+    private var wakeTask: Task<Void, Never>?
     private var pollTask: Task<Void, Never>?
     private var keepaliveTask: Task<Void, Never>?
     private var lightingSaveTask: Task<Void, Never>?
@@ -145,6 +148,9 @@ final class DeviceViewModel: ObservableObject {
             .sink { [weak self] _ in
                 Task { @MainActor in await self?.refresh() }
             }
+        wakeObserver = NSWorkspace.shared.notificationCenter.publisher(for: NSWorkspace.didWakeNotification)
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] _ in self?.refreshAfterWake() }
         pollTask = Task { [weak self] in
             while !Task.isCancelled {
                 await self?.refresh()
@@ -156,6 +162,10 @@ final class DeviceViewModel: ObservableObject {
 
     func stop() {
         hidObserver = nil
+        wakeObserver = nil
+        wakeTask?.cancel(); wakeTask = nil
+        selectionGeneration &+= 1
+        refreshPending = false
         pollTask?.cancel(); pollTask = nil
         cancelLightingTasks()
         let service = deviceService
@@ -211,6 +221,33 @@ final class DeviceViewModel: ObservableObject {
 
     // MARK: - Refresh
 
+    private func refreshAfterWake() {
+        wakeTask?.cancel()
+        selectionGeneration &+= 1
+        clearDeviceState()
+        deniedAccessState = nil
+        if status != .permissionRequired { status = .unknown }
+        wakeTask = Task {
+            // The USB identity may survive sleep even when its open handle is stale.
+            guard !Task.isCancelled else { return }
+            await deviceService.disconnect()
+            for delay in [1, 2, 4] {
+                guard !Task.isCancelled else { return }
+                await refresh()
+                guard !Task.isCancelled else { return }
+                if (status == .connected && !mouseAsleep) || deniedAccessState != nil {
+                    wakeTask = nil
+                    return
+                }
+                try? await Task.sleep(for: .seconds(delay))
+            }
+            guard !Task.isCancelled else { return }
+            // On the final scan, allow normal fallback to a different mouse.
+            wakeTask = nil
+            await refresh()
+        }
+    }
+
     func refresh() async {
         guard !isRefreshing else {
             refreshPending = true
@@ -221,7 +258,7 @@ final class DeviceViewModel: ObservableObject {
         repeat {
             refreshPending = false
             await refreshOnce()
-        } while refreshPending && !Task.isCancelled
+        } while refreshPending
     }
 
     private func refreshMicrophones() async {
@@ -275,8 +312,12 @@ final class DeviceViewModel: ObservableObject {
                 mouse = alternate
             }
         }
-        mouse = mouse ?? selectable.first(where: registry.supportsMouseControls)
-        if mouse != selectedDevice {
+        // While USB resumes, keep the user's target even if another receiver appears first.
+        let waitingForReceiver = wakeTask != nil && selectedDevice != nil && mouse == nil
+        if !waitingForReceiver {
+            mouse = mouse ?? selectable.first(where: registry.supportsMouseControls)
+        }
+        if mouse != selectedDevice && !waitingForReceiver {
             beginSelection(mouse)
             generation = selectionGeneration
             await deviceService.setActiveDevice(mouse)
@@ -316,10 +357,10 @@ final class DeviceViewModel: ObservableObject {
             let dpiRevision = dpiSelectionRevision
             let lightingRevision = lightingGeneration
             let snapshot = try await deviceService.probe()
-            let newProfile = await deviceService.snapshotProfile()
+            guard let profile = await deviceService.snapshotProfile() else { throw HIDError.deviceNotFound }
             guard generation == selectionGeneration else { return }
-            let newKey = newProfile?.fingerprint.stableKey
-            if activeProfile != newProfile { activeProfile = newProfile }
+            let newKey = profile.fingerprint.stableKey
+            if activeProfile != profile { activeProfile = profile }
 
             // Detect device-switch and CLEAR cached state. Without this,
             // unplugging a Pulsefire while a QuadCast remains attached
@@ -336,15 +377,11 @@ final class DeviceViewModel: ObservableObject {
                 self.wheelColour = nil
                 self.lastError = nil
                 self.lastUpdate = nil
-                if let key = newKey, let fp = newProfile?.fingerprint {
-                    logger.info(.app, "device switched to \(key)")
-                    NotificationCenter.default.post(
-                        name: .deviceDidChange, object: nil,
-                        userInfo: ["fingerprint": fp]
-                    )
-                } else {
-                    logger.info(.app, "active HID device cleared")
-                }
+                logger.info(.app, "device switched to \(newKey)")
+                NotificationCenter.default.post(
+                    name: .deviceDidChange, object: nil,
+                    userInfo: ["fingerprint": profile.fingerprint]
+                )
                 lastFingerprintKey = newKey
             }
             let asleep = snapshot.error == .mouseAsleep
@@ -381,7 +418,7 @@ final class DeviceViewModel: ObservableObject {
             }
             self.lastError = snapshot.error?.errorDescription
 
-            if snapshot.battery != nil || snapshot.info != nil {
+            if asleep || snapshot.battery != nil || snapshot.info != nil {
                 self.status = .connected
             } else if let error = snapshot.error {
                 self.status = .error(error.localizedDescription)
@@ -797,6 +834,7 @@ final class DeviceViewModel: ObservableObject {
     // MARK: - Device selection
 
     func setActiveDevice(_ fingerprint: DeviceFingerprint?) async {
+        wakeTask?.cancel(); wakeTask = nil
         beginSelection(fingerprint)
         await deviceService.setActiveDevice(fingerprint)
         await refresh()

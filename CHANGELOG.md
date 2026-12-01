@@ -4,6 +4,11 @@ All notable changes to MacGenuity are documented in this file.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.1.2] — 2026-12-01
+
+- The menu reconnects to the selected mouse after macOS wakes, including when its USB receiver takes a few seconds to return. A sleeping mouse stays visible alongside connected microphones.
+- Diagnostics groups each HID interface’s identifiers and report sizes and adapts the packet controls to the window width and app language.
+
 ## [1.1.1] — 2026-12-01
 
 - Choose the app language in Settings → General. Select System default to follow macOS again, or relaunch from the same pane to apply a change immediately.

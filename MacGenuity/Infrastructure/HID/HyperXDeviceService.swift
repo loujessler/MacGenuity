@@ -389,9 +389,13 @@ actor HyperXDeviceService: DeviceService {
             let resolved = registry.resolve(for: c.fingerprint)
             return DiagnosticsCandidate(
                 fingerprint: c.fingerprint,
-                summary: c.summary,
                 resolvedProfile: resolved?.identifier
             )
+        }.sorted { lhs, rhs in
+            if (lhs.resolvedProfile == nil) != (rhs.resolvedProfile == nil) {
+                return lhs.resolvedProfile != nil
+            }
+            return (lhs.fingerprint.stableKey, lhs.id) < (rhs.fingerprint.stableKey, rhs.id)
         }
     }
 
@@ -619,6 +623,5 @@ struct DiagnosticsCandidate: Identifiable {
         fingerprint.attachmentKey
     }
     let fingerprint: DeviceFingerprint
-    let summary: String
     let resolvedProfile: String?
 }

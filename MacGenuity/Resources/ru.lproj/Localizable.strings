@@ -371,6 +371,7 @@
 "Volume up" = "Громче";
 "Waiting for the microphone’s lighting controller…" = "Ожидание контроллера подсветки микрофона…";
 "Waiting for the mouse receiver." = "Ожидание приёмника мыши.";
+"VID/PID %@ · Usage page/ID %@ · Reports (in/out/feature) %@" = "VID/PID %@ · Страница/код HID %@ · Отчёты (вход/выход/Feature) %@";
 "Warn" = "Предупреждение";
 "Wave" = "Волна";
 "Wheel" = "Колесо";
