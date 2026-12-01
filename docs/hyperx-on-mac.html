@@ -1,0 +1,172 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>MacGenuity puts HyperX mouse battery, DPI and RGB in your Mac menu bar</title>
+  <meta name="description" content="Check your HyperX Pulsefire Haste Wireless battery, DPI and RGB on your Mac. MacGenuity is free and open source for macOS 13 and later." />
+  <link rel="canonical" href="https://loujessler.github.io/MacGenuity/hyperx-on-mac.html" />
+  <meta property="og:type" content="article" />
+  <meta property="og:title" content="MacGenuity puts HyperX mouse battery, DPI and RGB in your Mac menu bar" />
+  <meta property="og:description" content="Check your Pulsefire Haste Wireless battery at a glance and control supported HyperX mice and microphones on macOS." />
+  <meta property="og:url" content="https://loujessler.github.io/MacGenuity/hyperx-on-mac.html" />
+  <meta property="og:image" content="https://loujessler.github.io/MacGenuity/menu-preview.png" />
+  <meta property="og:image:alt" content="MacGenuity showing a charging Pulsefire Haste Wireless and a muted SoloCast in dark and light mode." />
+  <meta name="twitter:card" content="summary_large_image" />
+  <style>
+    :root {
+      color-scheme: light dark;
+      --background: #faf9fa;
+      --text: #201b20;
+      --secondary: #5e545d;
+      --link: #a71933;
+      --button: #a71933;
+      --button-hover: #88142a;
+      --border: #ddd5dc;
+    }
+
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --background: #111115;
+        --text: #f4eff3;
+        --secondary: #bbb0ba;
+        --link: #ff9caf;
+        --border: #393039;
+      }
+    }
+
+    body {
+      margin: 0;
+      background: var(--background);
+      color: var(--text);
+      font: 1rem/1.6 -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
+    }
+
+    main {
+      max-width: 46rem;
+      margin: 0 auto;
+      padding: clamp(2rem, 6vw, 4.5rem) 1.25rem;
+    }
+
+    h1 {
+      margin: 0;
+      font-size: clamp(2rem, 5.8vw, 3.25rem);
+      line-height: 1.1;
+      letter-spacing: -0.035em;
+      text-wrap: balance;
+    }
+
+    h2 {
+      margin: 1.8rem 0 0.55rem;
+      font-size: 1.25rem;
+      line-height: 1.3;
+    }
+
+    p {
+      margin: 0.75rem 0;
+    }
+
+    .lead {
+      max-width: 40rem;
+      margin-top: 1rem;
+      font-size: 1.125rem;
+    }
+
+    .requirements,
+    figcaption {
+      color: var(--secondary);
+      font-size: 0.875rem;
+    }
+
+    a {
+      color: var(--link);
+      text-underline-offset: 0.2em;
+    }
+
+    a:focus-visible {
+      outline: 2px solid var(--link);
+      outline-offset: 4px;
+    }
+
+    .download {
+      display: inline-block;
+      margin-top: 0.45rem;
+      padding: 0.65rem 1rem;
+      border-radius: 0.55rem;
+      background: var(--button);
+      color: #fff;
+      font-weight: 650;
+      text-decoration: none;
+    }
+
+    .download:hover {
+      background: var(--button-hover);
+    }
+
+    figure {
+      margin: 1.5rem 0;
+    }
+
+    img {
+      display: block;
+      width: 100%;
+      height: auto;
+      border-radius: 0.65rem;
+    }
+
+    figcaption {
+      margin-top: 0.4rem;
+    }
+
+    ul {
+      margin: 0.5rem 0;
+      padding-left: 1.25rem;
+    }
+
+    li + li {
+      margin-top: 0.4rem;
+    }
+
+    footer {
+      margin-top: 2rem;
+      padding-top: 1rem;
+      border-top: 1px solid var(--border);
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <article>
+      <header>
+        <h1>MacGenuity puts HyperX mouse battery, DPI and RGB in your Mac menu bar</h1>
+        <p class="lead">How much charge is left on your Pulsefire Haste Wireless? MacGenuity puts the percentage in your Mac menu bar. Open the menu to see whether it’s charging, check the active DPI and view the scroll-wheel lighting.</p>
+        <p><a class="download" href="https://github.com/loujessler/MacGenuity/releases/latest">Download MacGenuity</a></p>
+        <p class="requirements">Free and open source · macOS 13 or later · Apple Silicon and Intel</p>
+      </header>
+
+      <figure>
+        <img src="menu-preview.png" width="1642" height="772" alt="MacGenuity showing a Pulsefire Haste Wireless charging at 41% with 1600 DPI and a muted SoloCast." />
+        <figcaption>The MacGenuity menu in dark and light mode.</figcaption>
+      </figure>
+
+      <h2>What you can control</h2>
+      <ul>
+        <li><strong>Pulsefire Haste Wireless.</strong> Check charging, review battery history, set DPI levels, remap supported buttons and adjust scroll-wheel RGB. USB cable and wireless receiver operation were tested on hardware.</li>
+        <li><strong>SoloCast.</strong> See whether the SoloCast is your Mac’s default input and adjust its level where supported. The menu also controls hardware mute on a tested SoloCast revision.</li>
+        <li><strong>QuadCast 2 S.</strong> Paint all 108 LEDs individually and build custom animations in the lighting editor.</li>
+      </ul>
+      <p><a href="https://github.com/loujessler/MacGenuity#compatible-devices">Check device support</a></p>
+
+      <h2>Try MacGenuity</h2>
+      <p>Open the universal DMG, drag MacGenuity into Applications, then launch it and click its icon in the menu bar.</p>
+      <p><a href="https://github.com/loujessler/MacGenuity#get-started">Installation guide</a></p>
+      <p>Tried it with your HyperX setup? Share the exact model, whether you use a cable or receiver, and which controls worked. Hardware reports help improve the compatibility list.</p>
+      <p><a href="https://github.com/loujessler/MacGenuity/issues/new">Share a hardware report</a></p>
+
+      <footer>
+        <a href="https://github.com/loujessler/MacGenuity">MacGenuity on GitHub</a>
+      </footer>
+    </article>
+  </main>
+</body>
+</html>
