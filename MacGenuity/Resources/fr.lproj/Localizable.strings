@@ -201,6 +201,7 @@
 "Invalid QuadCast 2 S lighting frame: %@." = "Image d’éclairage QuadCast 2 S invalide : %@.";
 "Invalid outbound packet size: %lld." = "Taille de paquet sortant invalide : %lld.";
 "LED lighting" = "Éclairage LED";
+"Language" = "Langue";
 "Last battery reading" = "Dernière mesure de batterie";
 "Launch at login" = "Ouvrir à l’ouverture de session";
 "Left click" = "Clic gauche";
@@ -306,6 +307,7 @@
 "Refresh devices" = "Actualiser les appareils";
 "Refresh devices (⌘R)" = "Actualiser les appareils (⌘R)";
 "Relaunch" = "Relancer";
+"Relaunch to apply language" = "Relancer pour changer de langue";
 "Release notes" = "Notes de version";
 "Repeats" = "Répétitions";
 "Reset" = "Réinitialiser";
@@ -341,6 +343,7 @@
 "Stop" = "Arrêter";
 "Streaming" = "Diffusion en cours";
 "Support development" = "Soutenir le développement";
+"System default" = "Langue du système";
 "The SoloCast is on. Apps such as Google Meet can still see the macOS mute." = "Le SoloCast est actif. Des apps comme Google Meet peuvent toujours le voir comme coupé dans macOS.";
 "The entire microphone moves through your palette" = "Tout le micro parcourt les couleurs de la palette";
 "The mouse is asleep or out of range. Move it to wake it." = "La souris est en veille ou hors de portée. Bougez-la pour la réveiller.";

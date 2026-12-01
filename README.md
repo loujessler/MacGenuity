@@ -31,7 +31,7 @@
 2. Open the DMG, drag **MacGenuity** to **Applications**, then launch it.
 3. Click the MacGenuity icon or battery ring in the menu bar. Open **Settings → Devices** to configure a connected device.
 
-MacGenuity follows your macOS language. To choose a different language for this app, open **System Settings → General → Language & Region → Applications**, add MacGenuity, select a language and relaunch it.
+Open **Settings → General → Language** to choose a language for MacGenuity. Select **System default** to follow macOS. Click **Relaunch to apply language** to switch now, or use the new language the next time you open the app.
 
 To update, choose **More → Check for Updates…** from the menu bar, or use **Settings → General → Check for Updates…**. Sparkle verifies the signed feed and download. **General** also controls automatic checks and installation. Versions earlier than 0.4.0 use a one-time DMG upgrade.
 

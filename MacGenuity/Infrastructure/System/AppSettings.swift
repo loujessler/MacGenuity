@@ -10,6 +10,19 @@ import ServiceManagement
 
 @MainActor
 final class AppSettings: ObservableObject {
+    static let availableLanguages = Bundle.main.localizations.filter { $0 != "Base" }.sorted()
+
+    let languageAtLaunch: String?
+    @Published var language: String? {
+        didSet {
+            if let language {
+                defaults.set([language], forKey: Keys.appleLanguages)
+            } else {
+                defaults.removeObject(forKey: Keys.appleLanguages)
+            }
+        }
+    }
+
     @Published var showBatteryPercent: Bool {
         didSet { defaults.set(showBatteryPercent, forKey: Keys.showBatteryPercent) }
     }
@@ -34,6 +47,15 @@ final class AppSettings: ObservableObject {
 
     init(logger: LoggerType = FileLogger.shared) {
         self.logger = logger
+        // Only the app domain distinguishes an explicit choice from the inherited system languages.
+        if let id = Bundle.main.bundleIdentifier,
+           let languages = defaults.persistentDomain(forName: id)?[Keys.appleLanguages] as? [String],
+           !languages.isEmpty {
+            languageAtLaunch = Bundle.preferredLocalizations(from: Self.availableLanguages, forPreferences: languages).first
+        } else {
+            languageAtLaunch = nil
+        }
+        language = languageAtLaunch
         self.showBatteryPercent       = defaults.object(forKey: Keys.showBatteryPercent) as? Bool ?? true
         self.refreshInterval          = defaults.object(forKey: Keys.refreshInterval) as? TimeInterval ?? 60
         self.lowBatteryWarningEnabled = defaults.object(forKey: Keys.lowBatteryWarningEnabled) as? Bool ?? true
@@ -63,6 +85,7 @@ final class AppSettings: ObservableObject {
     }
 
     private enum Keys {
+        static let appleLanguages = "AppleLanguages"
         static let showBatteryPercent = "showBatteryPercent"
         static let refreshInterval = "refreshInterval"
         static let lowBatteryWarningEnabled = "lowBatteryWarningEnabled"

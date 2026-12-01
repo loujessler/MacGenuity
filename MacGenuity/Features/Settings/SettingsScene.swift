@@ -43,6 +43,16 @@ private struct GeneralPane: View {
     var body: some View {
         Form {
             Section("Application") {
+                Picker("Language", selection: $settings.language) {
+                    Text("System default").tag(nil as String?)
+                    ForEach(AppSettings.availableLanguages, id: \.self) { code in
+                        Text(verbatim: Locale(identifier: code).localizedString(forIdentifier: code) ?? code)
+                            .tag(Optional(code))
+                    }
+                }
+                if settings.language != settings.languageAtLaunch {
+                    Button("Relaunch to apply language") { AppRelauncher.relaunch() }
+                }
                 Toggle("Launch at login", isOn: Binding(
                     get: { settings.launchAtLogin },
                     set: { settings.setLaunchAtLogin($0) }

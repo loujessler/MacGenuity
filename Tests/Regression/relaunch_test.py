@@ -3,6 +3,7 @@ import argparse
 import pathlib
 import plistlib
 import re
+import shutil
 import subprocess
 import tempfile
 import time
@@ -26,11 +27,18 @@ final class RelaunchFixture: NSObject, NSApplicationDelegate {
     func applicationDidFinishLaunching(_ notification: Notification) {
         let marker = directory.appendingPathComponent("first")
         let pid = ProcessInfo.processInfo.processIdentifier
+        let settings = AppSettings()
         if let previous = try? String(contentsOf: marker, encoding: .utf8), let oldPID = Int32(previous) {
+            precondition(settings.language == "de")
+            precondition(String(localized: "Language") == "Sprache")
+            settings.language = nil
+            precondition(AppSettings().language == nil)
             let result = oldPID != pid && kill(oldPID, 0) == -1 && errno == ESRCH ? "ok" : "overlap"
             try! result.write(to: directory.appendingPathComponent("result"), atomically: true, encoding: .utf8)
             NSApp.terminate(nil)
         } else {
+            precondition(settings.language == nil)
+            settings.language = "de"
             try! String(pid).write(to: marker, atomically: true, encoding: .utf8)
             AppRelauncher.relaunch(resetInputMonitoring: FileManager.default.fileExists(
                 atPath: directory.appendingPathComponent("reset").path))
@@ -56,12 +64,16 @@ with tempfile.TemporaryDirectory(dir=pathlib.Path.home() if args.reset else None
     contents = app / "Contents"
     binary = contents / "MacOS" / "RelaunchCheck"
     binary.parent.mkdir(parents=True)
+    for localization in (ROOT / "MacGenuity/Resources").glob("*.lproj"):
+        shutil.copytree(localization, contents / "Resources" / localization.name)
     (contents / "Info.plist").write_bytes(plistlib.dumps(dict(
+        CFBundleDevelopmentRegion="en",
         CFBundleIdentifier="io.github.loujessler.macgenuity.relaunch-test." + uuid.uuid4().hex,
         CFBundleExecutable=binary.name, CFBundlePackageType="APPL", LSUIElement=True)))
     source = work / "Fixture.swift"
     source.write_text(FIXTURE)
     subprocess.run(["swiftc", "-parse-as-library", str(source),
+                    str(ROOT / "MacGenuity/Infrastructure/System/AppSettings.swift"),
                     str(ROOT / "MacGenuity/Infrastructure/System/AppRelauncher.swift"),
                     str(ROOT / "MacGenuity/Shared/Logger.swift"), "-o", str(binary)], check=True)
     subprocess.run(["codesign", "--sign", "-", str(app)], check=True)
