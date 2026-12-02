@@ -4,6 +4,10 @@ All notable changes to MacGenuity are documented in this file.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.1.3] — 2026-12-02
+
+- Restored the native macOS 27 appearance of the Devices, General and About tabs and the menu bar panel seen in the SoloCast test build.
+
 ## [1.1.2] — 2026-12-01
 
 - The menu reconnects to the selected mouse after macOS wakes, including when its USB receiver takes a few seconds to return. A sleeping mouse stays visible alongside connected microphones.

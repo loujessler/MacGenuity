@@ -15,13 +15,20 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [macos-15, macos-15-intel]
+        os: [xcode-27, macos-15-intel]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      - name: Select release Xcode
+        if: matrix.os == 'xcode-27'
+        run: |
+          export DEVELOPER_DIR=/Applications/Xcode_27.2.app/Contents/Developer
+          SDKROOT="$(xcrun --sdk macosx --show-sdk-path)"
+          echo "DEVELOPER_DIR=$DEVELOPER_DIR" >> "$GITHUB_ENV"
+          echo "SDKROOT=$SDKROOT" >> "$GITHUB_ENV"
       - name: Regression tests
         run: |
           bash Tests/Regression/run.sh
@@ -41,11 +48,19 @@ jobs:
           ARCHS="$(lipo -archs build/MacGenuity.app/Contents/MacOS/MacGenuity)"
           [[ "${ARCHS}" == "x86_64 arm64" || "${ARCHS}" == "arm64 x86_64" ]]
           codesign --verify --deep --strict build/MacGenuity.app
+      - name: Verify release SDK
+        if: matrix.os == 'xcode-27'
+        run: |
+          for arch in arm64 x86_64; do
+            sdk="$(xcrun vtool -arch "$arch" -show-build build/MacGenuity.app/Contents/MacOS/MacGenuity | awk '$1 == "sdk" {print $2}')"
+            echo "$arch SDK: $sdk"
+            [[ "$sdk" == "27.2" ]]
+          done
       - name: Package and mount-test DMG
-        if: matrix.os == 'macos-15-intel'
+        if: matrix.os == 'xcode-27'
         run: bash tools/package-dmg.sh
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        if: matrix.os == 'macos-15-intel'
+        if: matrix.os == 'xcode-27'
         with:
           name: MacGenuity-dmg
           path: build/MacGenuity-*.dmg
