@@ -141,6 +141,7 @@ struct MenuContent: View {
             .fixedSize()
             .accessibilityLabel("More actions")
         }
+        .tint(.primary)
     }
 
     private func metrics(_ capabilities: DeviceCapabilities) -> some View {

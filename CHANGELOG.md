@@ -4,6 +4,10 @@ All notable changes to MacGenuity are documented in this file.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.1.5] — 2026-12-02
+
+- The selected language, device refresh interval and low-battery threshold in Settings now use dark text in light mode and light text in dark mode. The Settings and More buttons in the menu bar panel follow the same colours.
+
 ## [1.1.4] — 2026-12-02
 
 - Choose a light, dark or system appearance in Settings → General. The choice applies immediately and is restored at launch.

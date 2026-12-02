@@ -142,6 +142,7 @@ private struct GeneralPane: View {
                             .tag(Optional(code))
                     }
                 }
+                .tint(.primary)
                 if settings.language != settings.languageAtLaunch {
                     Button("Relaunch to apply language") { AppRelauncher.relaunch() }
                         .secondarySettingsButton()
@@ -161,6 +162,7 @@ private struct GeneralPane: View {
                     Text("5 min").tag(TimeInterval(300))
                     Text("15 min").tag(TimeInterval(900))
                 }
+                .tint(.primary)
             }
 
             Section("Battery") {
@@ -171,6 +173,7 @@ private struct GeneralPane: View {
                         Text("\(v)%").tag(v)
                     }
                 }
+                .tint(.primary)
                 .disabled(!settings.lowBatteryWarningEnabled)
             }
 
