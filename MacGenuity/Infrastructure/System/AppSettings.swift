@@ -5,14 +5,35 @@
 //  User-configurable preferences. Storage is plain UserDefaults.
 //
 
-import Foundation
+import AppKit
 import ServiceManagement
+
+enum AppTheme: String {
+    case system, light, dark
+
+    @MainActor func apply() {
+        let name: NSAppearance.Name?
+        switch self {
+        case .system: name = nil
+        case .light: name = .aqua
+        case .dark: name = .darkAqua
+        }
+        NSApplication.shared.appearance = name.flatMap(NSAppearance.init(named:))
+    }
+}
 
 @MainActor
 final class AppSettings: ObservableObject {
     static let availableLanguages = Bundle.main.localizations.filter { $0 != "Base" }.sorted()
 
     let languageAtLaunch: String?
+    @Published var theme: AppTheme {
+        didSet {
+            defaults.set(theme.rawValue, forKey: Keys.theme)
+            theme.apply()
+        }
+    }
+
     @Published var language: String? {
         didSet {
             if let language {
@@ -56,11 +77,13 @@ final class AppSettings: ObservableObject {
             languageAtLaunch = nil
         }
         language = languageAtLaunch
+        theme = defaults.string(forKey: Keys.theme).flatMap(AppTheme.init(rawValue:)) ?? .system
         self.showBatteryPercent       = defaults.object(forKey: Keys.showBatteryPercent) as? Bool ?? true
         self.refreshInterval          = defaults.object(forKey: Keys.refreshInterval) as? TimeInterval ?? 60
         self.lowBatteryWarningEnabled = defaults.object(forKey: Keys.lowBatteryWarningEnabled) as? Bool ?? true
         self.lowBatteryThreshold      = defaults.object(forKey: Keys.lowBatteryThreshold) as? Int ?? 20
         self.launchAtLogin            = SMAppService.mainApp.status == .enabled
+        theme.apply()
     }
 
     func setLaunchAtLogin(_ enabled: Bool) {
@@ -86,6 +109,7 @@ final class AppSettings: ObservableObject {
 
     private enum Keys {
         static let appleLanguages = "AppleLanguages"
+        static let theme = "theme"
         static let showBatteryPercent = "showBatteryPercent"
         static let refreshInterval = "refreshInterval"
         static let lowBatteryWarningEnabled = "lowBatteryWarningEnabled"

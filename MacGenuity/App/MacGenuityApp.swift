@@ -82,6 +82,7 @@ struct MacGenuityApp: App {
             )
             .environmentObject(updater)
         }
+        .windowToolbarStyle(.unified(showsTitle: false))
         .windowResizability(.contentMinSize)
         .defaultSize(width: 840, height: 640)
         .defaultPosition(.center)

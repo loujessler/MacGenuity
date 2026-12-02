@@ -121,6 +121,7 @@
 "DPI settings failed: %@" = "Не удалось сохранить DPI: %@";
 "DPI settings saved · active level %lld" = "Настройки DPI сохранены. Активный уровень: %lld";
 "DPI toggle" = "Переключатель DPI";
+"Dark" = "Тёмная";
 "Debug" = "Отладка";
 "Default input" = "Вход по умолчанию";
 "Delete" = "Удалить";
@@ -208,6 +209,7 @@
 "Legacy shortcut (⌘[)" = "Прежнее сочетание (⌘[)";
 "Legacy shortcut (⌘])" = "Прежнее сочетание (⌘])";
 "Level" = "Уровень";
+"Light" = "Светлая";
 "Lighting" = "Подсветка";
 "Lighting animation stopped: %@" = "Анимация подсветки остановлена: %@";
 "Lighting failed: %@" = "Не удалось настроить подсветку: %@";
@@ -230,6 +232,7 @@
 "MacGenuity requires Input Monitoring" = "MacGenuity требуется мониторинг ввода";
 "Make active (applies + flashes colour)" = "Сделать активным и мигнуть цветом уровня";
 "Malformed HID report: %@." = "Некорректный HID-отчёт: %@.";
+"Match system" = "Как в системе";
 "Media" = "Мультимедиа";
 "Media: %@" = "Мультимедиа: %@";
 "Mic on" = "Микрофон включён";
@@ -347,6 +350,7 @@
 "The SoloCast is on. Apps such as Google Meet can still see the macOS mute." = "SoloCast включён. При этом приложения, например Google Meet, всё ещё могут видеть, что звук выключен в macOS.";
 "The entire microphone moves through your palette" = "Вся подсветка микрофона перебирает цвета палитры";
 "The mouse is asleep or out of range. Move it to wake it." = "Мышь спит или находится вне зоны действия. Подвигайте её, чтобы разбудить.";
+"Theme" = "Тема";
 "This effect is not verified against captured NGENUITY traffic — behaviour is firmware-specific." = "Эффект не сверялся с записями обмена NGENUITY. Его работа зависит от прошивки.";
 "Touch sensor" = "Сенсор касания";
 "Trail" = "Длина следа";

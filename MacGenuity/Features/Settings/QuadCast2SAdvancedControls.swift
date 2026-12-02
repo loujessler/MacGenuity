@@ -460,7 +460,7 @@ struct QuadCast2SAdvancedControls: View {
             } label: {
                 Label("Device animation", systemImage: "wand.and.stars")
             }
-            .buttonStyle(.bordered)
+            .secondarySettingsButton()
 
             if viewModel.quadCast2SState.isAnimating {
                 Button {
@@ -468,7 +468,7 @@ struct QuadCast2SAdvancedControls: View {
                 } label: {
                     Label("Pause", systemImage: "pause.fill")
                 }
-                .buttonStyle(.bordered)
+                .secondarySettingsButton()
             }
 
             Spacer()

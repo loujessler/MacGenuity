@@ -4,6 +4,12 @@ All notable changes to MacGenuity are documented in this file.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.1.4] — 2026-12-02
+
+- Choose a light, dark or system appearance in Settings → General. The choice applies immediately and is restored at launch.
+- The Settings tab highlight slides between sections, including after device refreshes, and follows Reduce Motion. The device list divider stays below the toolbar.
+- Device rows use a single focus outline on macOS 14 and later. Secondary settings buttons, including the lighting effect and hex colour controls, use white text on a dark background in both appearances.
+
 ## [1.1.3] — 2026-12-02
 
 - Restored the native macOS 27 appearance of the Devices, General and About tabs and the menu bar panel seen in the SoloCast test build.

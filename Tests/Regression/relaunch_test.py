@@ -29,6 +29,11 @@ final class RelaunchFixture: NSObject, NSApplicationDelegate {
         let pid = ProcessInfo.processInfo.processIdentifier
         let settings = AppSettings()
         if let previous = try? String(contentsOf: marker, encoding: .utf8), let oldPID = Int32(previous) {
+            precondition(settings.theme == .dark && NSApp.appearance?.name == .darkAqua)
+            settings.theme = .light
+            precondition(NSApp.appearance?.name == .aqua)
+            settings.theme = .system
+            precondition(AppSettings().theme == .system && NSApp.appearance == nil)
             precondition(settings.language == "de")
             precondition(String(localized: "Language") == "Sprache")
             settings.language = nil
@@ -37,6 +42,9 @@ final class RelaunchFixture: NSObject, NSApplicationDelegate {
             try! result.write(to: directory.appendingPathComponent("result"), atomically: true, encoding: .utf8)
             NSApp.terminate(nil)
         } else {
+            precondition(settings.theme == .system && NSApp.appearance == nil)
+            settings.theme = .dark
+            precondition(NSApp.appearance?.name == .darkAqua)
             precondition(settings.language == nil)
             settings.language = "de"
             try! String(pid).write(to: marker, atomically: true, encoding: .utf8)

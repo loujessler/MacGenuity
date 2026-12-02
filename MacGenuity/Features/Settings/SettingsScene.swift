@@ -10,27 +10,113 @@ import SwiftUI
 import AppKit
 
 struct SettingsScene: View {
-    @ObservedObject var settings: AppSettings
-    @ObservedObject var viewModel: DeviceViewModel
-    @ObservedObject var presetStore: PresetStore
+    let settings: AppSettings
+    let viewModel: DeviceViewModel
+    let presetStore: PresetStore
+    @EnvironmentObject private var updater: AppUpdater
+    @State private var selectedTab = SettingsTab.devices
 
     var body: some View {
-        // The viewport determines the window size. Expanding an editor only changes its scroll content.
-        GeometryReader { _ in
-            TabView {
-                DevicesPane(viewModel: viewModel, presetStore: presetStore)
-                    .tabItem { Label("Devices", systemImage: "computermouse") }
-
-                GeneralPane(settings: settings)
-                    .tabItem { Label("General", systemImage: "gearshape") }
-
-                AboutPane()
-                    .tabItem { Label("About", systemImage: "info.circle") }
-            }
+        GeometryReader { viewport in
+            SettingsPages(selection: selectedTab, settings: settings, viewModel: viewModel,
+                          presetStore: presetStore, updater: updater)
+                .frame(width: viewport.size.width, height: viewport.size.height)
+                .clipped()
         }
-        .tint(DeviceTheme.controlTint)
         .frame(minWidth: 760, idealWidth: 840, minHeight: 540, idealHeight: 640)
         .background(DeviceTheme.background)
+        .toolbar {
+            ToolbarItem(placement: .principal) {
+                SettingsTabBar(selection: $selectedTab)
+            }
+        }
+    }
+}
+
+private enum SettingsTab: Int, CaseIterable {
+    case devices, general, about
+
+    var title: LocalizedStringKey {
+        switch self {
+        case .devices: return "Devices"
+        case .general: return "General"
+        case .about: return "About"
+        }
+    }
+}
+
+private struct SettingsTabBar: View {
+    @Binding var selection: SettingsTab
+    @Namespace private var highlight
+    @FocusState private var focusedTab: SettingsTab?
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        HStack(spacing: 0) {
+            ForEach(SettingsTab.allCases, id: \.self) { tab in
+                Button { selection = tab } label: {
+                    Text(tab.title)
+                        .font(.body.weight(.medium))
+                        .padding(.horizontal, 15)
+                        .frame(height: 28)
+                        .contentShape(Capsule())
+                }
+                .buttonStyle(.plain)
+                .focused($focusedTab, equals: tab)
+                .background {
+                    if tab == selection {
+                        Capsule()
+                            .fill(.primary.opacity(0.14))
+                            .matchedGeometryEffect(id: "selection", in: highlight)
+                            .allowsHitTesting(false)
+                    }
+                }
+                .accessibilityAddTraits(tab == selection ? .isSelected : [])
+            }
+        }
+        .padding(4)
+        .fixedSize()
+        .animation(reduceMotion ? nil : .easeInOut(duration: 0.24), value: selection)
+        .onMoveCommand { direction in
+            guard let focusedTab, direction == .left || direction == .right,
+                  let next = SettingsTab(rawValue: focusedTab.rawValue + (direction == .left ? -1 : 1))
+            else { return }
+            self.focusedTab = next
+            selection = next
+        }
+    }
+}
+
+// Keep each pane's editing state while AppKit detaches inactive panes from the window.
+private struct SettingsPages: NSViewControllerRepresentable {
+    let selection: SettingsTab
+    let settings: AppSettings
+    let viewModel: DeviceViewModel
+    let presetStore: PresetStore
+    let updater: AppUpdater
+
+    func makeNSViewController(context: Context) -> NSTabViewController {
+        let controller = NSTabViewController()
+        controller.tabStyle = .unspecified
+        for tab in SettingsTab.allCases {
+            let host = NSHostingController(rootView: pane(tab).tint(DeviceTheme.controlTint))
+            controller.addTabViewItem(NSTabViewItem(viewController: host))
+        }
+        return controller
+    }
+
+    func updateNSViewController(_ controller: NSTabViewController, context: Context) {
+        if controller.selectedTabViewItemIndex != selection.rawValue {
+            controller.selectedTabViewItemIndex = selection.rawValue
+        }
+    }
+
+    @ViewBuilder private func pane(_ tab: SettingsTab) -> some View {
+        switch tab {
+        case .devices: DevicesPane(viewModel: viewModel, presetStore: presetStore)
+        case .general: GeneralPane(settings: settings).environmentObject(updater)
+        case .about: AboutPane()
+        }
     }
 }
 
@@ -43,6 +129,12 @@ private struct GeneralPane: View {
     var body: some View {
         Form {
             Section("Application") {
+                Picker("Theme", selection: $settings.theme) {
+                    Text("Match system").tag(AppTheme.system)
+                    Text("Light").tag(AppTheme.light)
+                    Text("Dark").tag(AppTheme.dark)
+                }
+                .pickerStyle(.segmented)
                 Picker("Language", selection: $settings.language) {
                     Text("System default").tag(nil as String?)
                     ForEach(AppSettings.availableLanguages, id: \.self) { code in
@@ -52,6 +144,7 @@ private struct GeneralPane: View {
                 }
                 if settings.language != settings.languageAtLaunch {
                     Button("Relaunch to apply language") { AppRelauncher.relaunch() }
+                        .secondarySettingsButton()
                 }
                 Toggle("Launch at login", isOn: Binding(
                     get: { settings.launchAtLogin },
@@ -90,6 +183,7 @@ private struct GeneralPane: View {
                 ))
                 .disabled(!updater.checksAutomatically)
                 Button("Check for Updates…", action: updater.check)
+                    .secondarySettingsButton()
                     .disabled(!updater.canCheck)
             }
 
@@ -163,7 +257,7 @@ private struct DevicesPane: View {
             .padding(.vertical, 12)
 
             if !devices.isEmpty {
-                List {
+                let list = List {
                     ForEach(ConfigurableDevice.Category.allCases, id: \.self) { category in
                         let group = devices.filter { $0.category == category }
                         if !group.isEmpty {
@@ -195,6 +289,11 @@ private struct DevicesPane: View {
                 }
                 .listStyle(.sidebar)
                 .scrollContentBackground(.hidden)
+                if #available(macOS 14, *) {
+                    list.focusEffectDisabled()
+                } else {
+                    list
+                }
             }
         }
         .frame(maxHeight: .infinity, alignment: .top)
@@ -504,11 +603,16 @@ private struct LightingSection: View {
     private var modePicker: some View {
         VStack(alignment: .leading, spacing: 4) {
             HStack(spacing: 12) {
+                Text("Effect")
+                    .accessibilityHidden(true)
                 Picker("Effect", selection: $effect) {
                     ForEach(onboard ? [.staticColor, .breathing, .spectrum, .triggerFade] : LEDEffect.allCases) {
                         Text(onboard ? $0.name : $0.title).tag($0)
                     }
                 }
+                .labelsHidden()
+                .tint(.white)
+                .background(DeviceTheme.secondaryButtonFill, in: RoundedRectangle(cornerRadius: 6))
                 .frame(maxWidth: 260)
                 Spacer()
             }
@@ -530,6 +634,7 @@ private struct LightingSection: View {
                     Text("#\(color.hexString)").monospaced()
                 }
             }
+            .secondarySettingsButton()
             .accessibilityLabel("Edit lighting colour")
             .accessibilityValue(color.hexString)
             .popover(isPresented: $editingColour) {
@@ -674,6 +779,7 @@ private struct LightingSection: View {
                     presetStore.add(preset)
                     presetName = ""
                 }
+                .secondarySettingsButton()
                 .disabled(presetName.trimmingCharacters(in: .whitespaces).isEmpty)
             }
         }
@@ -910,7 +1016,7 @@ private struct DPISection: View {
                 levels = DeviceDPIState.default.levels
                 activeProfile = DeviceDPIState.default.activeProfile
             }
-            .buttonStyle(.bordered)
+            .secondarySettingsButton()
 
             Button {
                 Task {
@@ -1122,7 +1228,7 @@ private struct ButtonsSection: View {
                     setAction(.factoryDefault(for: button), for: button)
                 }
             }
-            .buttonStyle(.bordered)
+            .secondarySettingsButton()
 
             Button {
                 let payload = PhysicalButton.remappable.filter(editedButtons.contains).map { button in

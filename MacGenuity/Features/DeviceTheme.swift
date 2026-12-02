@@ -10,6 +10,7 @@ enum DeviceTheme {
     static let caption = adaptive(light: 0x575862, dark: 0xB8BAC4)
     static let accent = adaptive(light: 0xA71933, dark: 0xFF7A80)
     static let accentBackground = adaptive(light: 0xF8E5E8, dark: 0x3C282E)
+    static let secondaryButtonFill = Color(red: 0.28, green: 0.19, blue: 0.22)
     static let controlTint = Color(red: 0.70, green: 0.10, blue: 0.22)
 
     private static func adaptive(light: UInt32, dark: UInt32) -> Color {
@@ -32,6 +33,10 @@ enum DeviceTheme {
 }
 
 extension View {
+    func secondarySettingsButton() -> some View {
+        buttonStyle(.borderedProminent).tint(DeviceTheme.secondaryButtonFill)
+    }
+
     func devicePanel(radius: CGFloat = 12) -> some View {
         let shape = RoundedRectangle(cornerRadius: radius)
         return background(DeviceTheme.surface, in: shape)

@@ -121,6 +121,7 @@
 "DPI settings failed: %@" = "DPI settings failed: %@";
 "DPI settings saved · active level %lld" = "DPI settings saved · active level %lld";
 "DPI toggle" = "DPI toggle";
+"Dark" = "Dark";
 "Debug" = "Debug";
 "Default input" = "Default input";
 "Delete" = "Delete";
@@ -208,6 +209,7 @@
 "Legacy shortcut (⌘[)" = "Legacy shortcut (⌘[)";
 "Legacy shortcut (⌘])" = "Legacy shortcut (⌘])";
 "Level" = "Level";
+"Light" = "Light";
 "Lighting" = "Lighting";
 "Lighting animation stopped: %@" = "Lighting animation stopped: %@";
 "Lighting failed: %@" = "Lighting failed: %@";
@@ -230,6 +232,7 @@
 "MacGenuity requires Input Monitoring" = "MacGenuity requires Input Monitoring";
 "Make active (applies + flashes colour)" = "Make active (applies + flashes colour)";
 "Malformed HID report: %@." = "Malformed HID report: %@.";
+"Match system" = "Match system";
 "Media" = "Media";
 "Media: %@" = "Media: %@";
 "Mic on" = "Mic on";
@@ -347,6 +350,7 @@
 "The SoloCast is on. Apps such as Google Meet can still see the macOS mute." = "The SoloCast is on. Apps such as Google Meet can still see the macOS mute.";
 "The entire microphone moves through your palette" = "The entire microphone moves through your palette";
 "The mouse is asleep or out of range. Move it to wake it." = "The mouse is asleep or out of range. Move it to wake it.";
+"Theme" = "Theme";
 "This effect is not verified against captured NGENUITY traffic — behaviour is firmware-specific." = "This effect is not verified against captured NGENUITY traffic — behaviour is firmware-specific.";
 "Touch sensor" = "Touch sensor";
 "Trail" = "Trail";

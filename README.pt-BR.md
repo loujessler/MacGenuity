@@ -33,6 +33,8 @@
 
 Abra **Ajustes → Geral → Idioma** para escolher o idioma do MacGenuity. Selecione **Padrão do sistema** para seguir o idioma do macOS. Clique em **Reiniciar para mudar o idioma** para aplicar agora ou aguarde a próxima vez que abrir o app.
 
+Em **Ajustes → Geral → Tema**, escolha o tema claro, o escuro ou a aparência do macOS.
+
 Para atualizar, escolha **Mais → Buscar atualizações…** na barra de menus ou **Ajustes → Geral → Buscar atualizações…**. O Sparkle verifica as assinaturas do feed e do arquivo baixado. Em **Geral**, você também pode ativar a busca e a instalação automáticas. Versões anteriores à 0.4.0 precisam de uma atualização inicial pelo DMG.
 
 <details>
