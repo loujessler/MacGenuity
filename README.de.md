@@ -23,7 +23,7 @@
 
 - **Akkustand ablesen.** Der Ring in der Menüleiste zeigt Ladestand und Ladestatus. In den Einstellungen kannst du eine Warnung bei niedrigem Akkustand aktivieren und den Verlauf der letzten zehn Stunden ansehen.
 - **Maus einstellen.** Bei der ursprünglichen Pulsefire Haste Wireless zeigt das Menü die aktive DPI-Stufe und die Mausradbeleuchtung. In den Einstellungen kannst du fünf DPI-Stufen bearbeiten, Beleuchtungsvoreinstellungen speichern und unterstützte Tasten neu belegen.
-- **Mikrofon steuern.** Prüfe, ob das Mikrofon stummgeschaltet oder als Standardeingang ausgewählt ist. Je nach Modell kannst du den Eingangspegel regeln und bei kompatiblen SoloCast-Geräten die Hardware-Stummschaltung bedienen. Beim QuadCast 2 S lässt sich jede LED einzeln einstellen.
+- **Mikrofon steuern.** Prüfe, ob das Mikrofon stummgeschaltet oder als Standardeingang ausgewählt ist. Je nach Modell kannst du den Eingangspegel regeln und bei kompatiblen SoloCast-Geräten die Hardware-Stummschaltung bedienen. Beim QuadCast 2 S lässt sich jede LED einzeln einstellen. Wähle eine LED mit den Pfeiltasten aus und färbe sie mit der Leertaste.
 
 ## Installation
 
@@ -96,6 +96,8 @@ Die SwiftUI-Ansichten beobachten ein `DeviceViewModel` auf dem Main Actor. HID-A
 ```bash
 bash Tests/Regression/run.sh
 bash Tests/QuadCast2S/run.sh
+swift Tests/Regression/DonationTests.swift
+python3 -B Tests/Regression/release_test.py
 python3 Tests/Regression/installer_test.py
 python3 Tests/Regression/relaunch_test.py
 python3 Tests/Regression/relaunch_test.py --reset

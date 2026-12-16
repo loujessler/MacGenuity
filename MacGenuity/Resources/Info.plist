@@ -17,9 +17,9 @@
     <key>CFBundlePackageType</key>
     <string>APPL</string>
     <key>CFBundleShortVersionString</key>
-    <string>1.1.5</string>
+    <string>1.1.6</string>
     <key>CFBundleVersion</key>
-    <string>26</string>
+    <string>27</string>
     <key>SUFeedURL</key>
     <string>https://github.com/loujessler/MacGenuity/releases/latest/download/appcast.xml</string>
     <key>SUPublicEDKey</key>
@@ -30,6 +30,8 @@
     <true/>
     <key>SUVerifyUpdateBeforeExtraction</key>
     <true/>
+    <key>SUAllowsPackageUpdates</key>
+    <false/>
     <key>SURequireSignedFeed</key>
     <true/>
     <key>LSMinimumSystemVersion</key>

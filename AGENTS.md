@@ -14,6 +14,8 @@
 ```bash
 bash Tests/Regression/run.sh
 bash Tests/QuadCast2S/run.sh
+swift Tests/Regression/DonationTests.swift
+python3 -B Tests/Regression/release_test.py
 python3 Tests/Regression/installer_test.py
 python3 Tests/Regression/relaunch_test.py
 python3 Tests/Regression/relaunch_test.py --reset
@@ -46,6 +48,8 @@ bash tools/package-dmg.sh
 | `README.md`, `README.de.md`, `README.fr.md`, `README.pt-BR.md`, `README.ru.md` | Ссылки на загрузку ведут на последний стабильный выпуск. В подписях скриншотов и инструкциях по миграции указывай версию показанной сборки или соответствующей миграции. |
 | `docs/hyperx-on-mac.html` | Ссылка для скачивания ведёт на последний стабильный выпуск. |
 | `MacGenuity/Domain/Models.swift` | В комментарии о старых назначениях кнопок указаны выпуски, создавшие такие профили. Обновляй его при изменении правил миграции. |
+| `tools/verify_release.py` | Сравнивает версию и номер сборки с предыдущим стабильным выпуском, проверяет версию в журнале, ленте и имени DMG. |
+| `Tests/Regression/release_test.py` | Читает значения из Info.plist и строит тестовую ленту. Сохраняй проверки отказа при неверных версиях. |
 
 ## Интерфейс и устройства
 

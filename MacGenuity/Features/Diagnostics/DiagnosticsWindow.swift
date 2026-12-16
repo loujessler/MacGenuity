@@ -13,7 +13,7 @@ import AppKit
 
 struct DiagnosticsWindow: View {
     @ObservedObject var viewModel: DeviceViewModel
-    @ObservedObject var logger = FileLogger.shared
+    @ObservedObject var logger = DiagnosticLog.shared
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     @State private var rawHex: String = "50 00 00 00"
@@ -29,7 +29,7 @@ struct DiagnosticsWindow: View {
 
     /// Cached candidate list. Discovery touches IOKit and logs each
     /// candidate, so we MUST NOT call it from the view body — every log
-    /// line republishes `FileLogger.tail`, which would trigger another
+    /// line republishes `DiagnosticLog.tail`, which would trigger another
     /// rebuild and another discovery, forever.
     @State private var candidates: [DiagnosticsCandidate] = []
 
@@ -243,13 +243,13 @@ struct DiagnosticsWindow: View {
             sendResult = .failure(String(localized: "Could not parse hex. Use space- or comma-separated hex bytes."))
             return
         }
-        guard bytes.count <= HIDTransport.packetSize else {
+        guard bytes.count <= PacketUtils.packetSize else {
             sendResult = .failure(String(localized: "Packets can contain up to 64 bytes."))
             return
         }
         // Short commands are zero-padded; never silently truncate a command.
-        if bytes.count < HIDTransport.packetSize {
-            bytes.append(Data(count: HIDTransport.packetSize - bytes.count))
+        if bytes.count < PacketUtils.packetSize {
+            bytes.append(Data(count: PacketUtils.packetSize - bytes.count))
         }
 
         do {
@@ -282,7 +282,7 @@ struct DiagnosticsWindow: View {
                 .disabled(filteredEntries.isEmpty)
 
                 Button("Open log file") {
-                    NSWorkspace.shared.activateFileViewerSelecting([logger.fileURL])
+                    NSWorkspace.shared.activateFileViewerSelecting([FileLogger.shared.fileURL])
                 }
                 .buttonStyle(.bordered)
 
@@ -292,8 +292,8 @@ struct DiagnosticsWindow: View {
             }
 
             HStack(spacing: 12) {
-                Picker("Level", selection: $levelFilter) {
-                    Text("Debug").tag(LogLevel.debug)
+                Picker("Filter by level", selection: $levelFilter) {
+                    Text("All").tag(LogLevel.debug)
                     Text("Info").tag(LogLevel.info)
                     Text("Warn").tag(LogLevel.warning)
                     Text("Error").tag(LogLevel.error)

@@ -29,8 +29,7 @@ import IOKit
 import IOKit.hid
 
 final class HIDTransport {
-    static let packetSize = 64
-    static let minBufferCapacity = 64
+    static let minBufferCapacity = PacketUtils.packetSize
     static let maxBufferCapacity = 4096
 
     let device: IOHIDDevice
@@ -40,13 +39,16 @@ final class HIDTransport {
     private var isOpen = false
     private var isScheduled = false
 
+    static func inputCapacity(declared: Int) -> Int {
+        min(max(declared, minBufferCapacity), maxBufferCapacity - 1) + 1
+    }
+
     init(device: IOHIDDevice, logger: LoggerType = FileLogger.shared) {
         self.device = device
         self.logger = logger
 
         let declared = HIDDeviceFinder.propertyInt(device, kIOHIDMaxInputReportSizeKey)
-        let raw = max(declared, Self.minBufferCapacity) + 1
-        let capacity = min(raw, Self.maxBufferCapacity)
+        let capacity = Self.inputCapacity(declared: declared)
         self.bufferCapacity = capacity
         self.inputCapture = InputReportCapture(capacity: capacity)
     }
@@ -145,7 +147,7 @@ final class HIDTransport {
 
     func send(_ packet: Data, as kind: ReportKind, reportID: UInt8 = 0, verbose: Bool = true) throws {
         guard isOpen else { throw HIDError.openFailed(kIOReturnNotOpen) }
-        guard packet.count == Self.packetSize || packet.count == Self.packetSize + 1 else {
+        guard packet.count == PacketUtils.packetSize || packet.count == PacketUtils.packetSize + 1 else {
             throw HIDError.invalidPacketSize(packet.count)
         }
         if verbose { logger.debug(.hid, "send \(kind.name) \(packet.hexDump())") }
@@ -179,7 +181,9 @@ final class HIDTransport {
         guard isOpen else { throw HIDError.openFailed(kIOReturnNotOpen) }
         var lastError: IOReturn?
 
-        for _ in 0..<attempts {
+        let budget = HIDReadBudget(milliseconds: timeoutMs)
+        for attempt in 0..<attempts {
+            _ = try budget.timeout()
             var buffer = [UInt8](repeating: 0, count: bufferCapacity)
             var length = CFIndex(buffer.count)
             let result = buffer.withUnsafeMutableBufferPointer { ptr -> IOReturn in
@@ -201,7 +205,10 @@ final class HIDTransport {
                 logger.debug(.hid, "receive \(kind.name) result=\(Hex.ioReturn(result))")
             }
 
-            Thread.sleep(forTimeInterval: Double(timeoutMs) / 1000.0 / Double(max(attempts, 1)))
+            if attempt + 1 < attempts {
+                let pause = try budget.timeout(maximum: timeoutMs / attempts)
+                Thread.sleep(forTimeInterval: Double(pause) / 1_000)
+            }
         }
 
         if let lastError, lastError != kIOReturnUnsupported {

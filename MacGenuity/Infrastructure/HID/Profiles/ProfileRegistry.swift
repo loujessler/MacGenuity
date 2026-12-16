@@ -8,31 +8,15 @@
 
 import Foundation
 
-final class ProfileRegistry {
+final class ProfileRegistry: Sendable {
     static let shared = ProfileRegistry()
 
-    private(set) var profiles: [DeviceProfile] = []
-
-    init() {
-        // -------------------------------------------------------------
-        // Register profiles in order of specificity (most specific first
-        // is fine; matching is score-based, not order-based, but it's
-        // visually clearer).
-        //
-        // To contribute a new profile:
-        //   1. Add a class implementing `DeviceProfile` under this folder
-        //   2. Append a `register(MyDeviceProfile())` line below
-        //   3. Open a PR — see PROFILES.md
-        // -------------------------------------------------------------
-        register(PulsefireHasteProfile())
-        register(PulsefireHaste2WirelessProfile())
-        register(QuadCastProfile())
-        register(DefaultHyperXProfile())
-    }
-
-    func register(_ profile: DeviceProfile) {
-        profiles.append(profile)
-    }
+    private let profiles: [DeviceProfile] = [
+        PulsefireHasteProfile(),
+        PulsefireHaste2WirelessProfile(),
+        QuadCastProfile(),
+        DefaultHyperXProfile()
+    ]
 
     func resolve(for fingerprint: DeviceFingerprint) -> DeviceProfile? {
         profiles.map { (profile: $0, score: $0.match(fingerprint)) }

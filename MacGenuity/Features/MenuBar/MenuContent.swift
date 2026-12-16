@@ -209,7 +209,7 @@ struct MenuContent: View {
     @ViewBuilder private var colourValue: some View {
         switch viewModel.wheelColour {
         case .single(let rgb):
-            colourSwatch(Color(red: Double(rgb.red) / 255, green: Double(rgb.green) / 255, blue: Double(rgb.blue) / 255))
+            colourSwatch(rgb.swiftUIColor)
         case .multicolour:
             colourSwatch(AngularGradient(colors: [.red, .yellow, .green, .blue, .purple, .red], center: .center))
         case .off: Text("Off")

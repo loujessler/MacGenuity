@@ -16,8 +16,7 @@ enum QuadCast2SProtocol {
     static let lampArrayUsagePage = 0xFF59
     static let lampArrayUsage = 0x0001
 
-    static let lampCount = 108
-    static let minimumUpdateIntervalMicroseconds: UInt32 = 33_000
+    static let lampCount = QuadCast2SLampLayout.count
 
     private static let attributesReportID: UInt8 = 0x01
     private static let lampAttributesRequestReportID: UInt8 = 0x02
@@ -76,7 +75,7 @@ enum QuadCast2SProtocol {
             throw QuadCast2SError.malformedReport(reportID: Int(attributesReportID))
         }
 
-        return QuadCast2SLampArrayAttributes(
+        let attributes = QuadCast2SLampArrayAttributes(
             lampCount: Int(readUInt16(bytes, at: offset)),
             boundingBoxWidth: readUInt32(bytes, at: offset + 2),
             boundingBoxHeight: readUInt32(bytes, at: offset + 6),
@@ -84,6 +83,14 @@ enum QuadCast2SProtocol {
             kind: readUInt32(bytes, at: offset + 14),
             minimumUpdateIntervalMicroseconds: readUInt32(bytes, at: offset + 18)
         )
+        // This editor supports the 12-by-9 controller. Reject unusable timing
+        // before allocating a layout or switching away from autonomous mode.
+        guard attributes.lampCount == lampCount,
+              attributes.boundingBoxWidth > 0, attributes.boundingBoxHeight > 0, attributes.boundingBoxDepth > 0,
+              (1_000...1_000_000).contains(attributes.minimumUpdateIntervalMicroseconds) else {
+            throw QuadCast2SError.malformedReport(reportID: Int(attributesReportID))
+        }
+        return attributes
     }
 
     static func parseLampAttributes(_ report: Data) throws -> QuadCast2SLamp {

@@ -15,6 +15,19 @@ private enum QuadCast2STests {
         try testAtomicMultiUpdateBatches()
         try testInvalidFrames()
         try testKnownGeometry()
+        var cursor = QuadCast2SLampLayout.Cursor()
+        var ids = Set<Int>()
+        for x in 0..<12 {
+            cursor.select(column: x, row: 0)
+            for _ in 0..<9 {
+                ids.insert(cursor.lampID)
+                cursor.move(x: 0, y: 1)
+            }
+            try expect(cursor.row == 8, "cursor must stop at the bottom")
+        }
+        try expect(ids == Set(0..<108), "keyboard must reach each physical lamp exactly once")
+        cursor.move(x: 1, y: -1)
+        try expect(cursor.column == 11 && cursor.row == 7, "clamp horizontal navigation")
         try testEffectRenderer()
         try testLegacyPreferenceMigration()
         try testStatePersistence()
@@ -27,6 +40,13 @@ private enum QuadCast2STests {
             0x0C, 0x02, 0x00, 0x64, 0xE8, 0x03, 0x00, 0x04,
             0x00, 0x00, 0x00, 0xE8, 0x80, 0x00, 0x00
         ])
+        for (count, interval) in [(0, 33000), (107, 33000), (109, 33000), (108, 0), (108, 1), (108, Int(UInt32.max))] {
+            var invalid = liveReport
+            invalid[1] = UInt8(count)
+            invalid.replaceSubrange(19...22, with: withUnsafeBytes(of: UInt32(interval).littleEndian) { Array($0) })
+            try expect((try? QuadCast2SProtocol.parseLampArrayAttributes(invalid)) == nil,
+                       "unsupported lamp count or interval")
+        }
         let attributes = try QuadCast2SProtocol.parseLampArrayAttributes(liveReport)
         try expect(attributes.lampCount == 108, "live report should expose 108 lamps")
         try expect(attributes.boundingBoxWidth == 101_600, "unexpected array width")
@@ -172,6 +192,11 @@ private enum QuadCast2STests {
                 lamps: lamps,
                 elapsedTime: 0.375
             )
+            let prepared = QuadCast2SEffectRenderer.Prepared(configuration)
+            for time in [0.0, 0.25, 1, 300.75] {
+                let reference = QuadCast2SEffectRenderer.render(configuration: configuration, lamps: lamps, elapsedTime: time)
+                try expect(prepared.render(lamps: lamps, elapsedTime: time) == reference, "prepared frame mismatch")
+            }
             try expect(frame.count == 108, "\(kind.rawValue) did not render every lamp")
             try expect(
                 frame.allSatisfy { (0...255).contains($0.intensity) },

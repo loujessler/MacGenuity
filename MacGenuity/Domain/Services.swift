@@ -2,10 +2,17 @@
 //  Services.swift
 //  MacGenuity
 //
-//  Service protocols. UI/ViewModels depend on these abstractions only.
+//  Device I/O contracts, snapshots and notifications shared by the app.
 //
 
 import Foundation
+
+extension Notification.Name {
+    static let hidDevicesChanged = Notification.Name("MacGenuity.hidDevicesChanged")
+    static let deviceDidChange = Notification.Name("MacGenuity.deviceDidChange")
+    static let microphoneStateChanged = Notification.Name("MacGenuity.microphoneStateChanged")
+    static let quadCastAnimationStopped = Notification.Name("MacGenuity.quadCastAnimationStopped")
+}
 
 struct DeviceSnapshot {
     let info: MouseInfo?
@@ -24,7 +31,7 @@ protocol DeviceService: AnyObject {
     func currentAccessState() -> HIDAccessState
     func requestAccess() async -> HIDAccessState
 
-    func probe() async throws -> DeviceSnapshot
+    func probe(linked: Bool?) async throws -> DeviceSnapshot
 
     func applyLighting(target: LEDTarget,
                        effect: LEDEffect,
@@ -33,11 +40,7 @@ protocol DeviceService: AnyObject {
                        speed: Int,
                        includeHasteProbe: Bool, persist: Bool) async throws
 
-    func applyDPI(profile: Int, dpi: Int) async throws
-
-    /// NGENUITY-style batch: writes every level's DPI + colour + enable
-    /// bitmap, selects the active profile, and commits. The single
-    /// `applyDPI` above remains for convenience / live-stream paths.
+    /// Write the mask, sensitivity, colours and selected level as one batch.
     func applyDPIBatch(levels: [DPILevel], activeProfile: Int) async throws
 
     /// Live preview when the user clicks a DPI radio button. Sends only
@@ -49,18 +52,13 @@ protocol DeviceService: AnyObject {
     /// Returns a representative interface for each attached receiver.
     func availableDevices() async -> [DeviceFingerprint]
 
-    func hasteConnection(for fingerprint: DeviceFingerprint) async -> HasteConnection?
+    func hasteConnection(for fingerprint: DeviceFingerprint) async throws -> HasteConnection?
 
     /// Forces the service to use the device with the given fingerprint.
     /// Closes the current transport, stores the user preference, and the
     /// next refresh / control call rediscovers using that VID:PID.
     func setActiveDevice(_ fingerprint: DeviceFingerprint?) async
     func sendHasteDirectFrame(_ color: RGBColor) async throws
-
-    /// Re-bind one physical button. Followed by `commitPacket()` so the
-    /// device persists the change immediately. Mirrors `applyDPIBatch`'s
-    /// commit pattern.
-    func applyButtonAssignment(_ assignment: ButtonAssignment) async throws
 
     /// Apply a full set of button assignments at once. Sends each `0xD4`
     /// packet then a single profile-specific commit at the end.
@@ -101,8 +99,6 @@ protocol AudioService: AnyObject {
 protocol QuadCast2SService: AnyObject {
     func snapshot() async -> QuadCast2SHardwareState
 
-    func applyStaticLighting(color: RGBColor, brightness: Int) async throws
-
     func applyLightingEffect(
         _ configuration: QuadCast2SEffectConfiguration
     ) async throws
@@ -112,4 +108,22 @@ protocol QuadCast2SService: AnyObject {
     func stopLightingEffect() async
 
     func restoreAutonomousLighting() async throws
+}
+
+/// Snapshot exposed to the UI without leaking the profile object itself.
+struct ActiveProfileSnapshot: Equatable {
+    let identifier: String
+    let displayName: String
+    let author: String
+    let capabilities: DeviceCapabilities
+    let fingerprint: DeviceFingerprint
+}
+
+/// Diagnostics-friendly view of a discovered candidate.
+struct DiagnosticsCandidate: Identifiable {
+    var id: String {
+        fingerprint.attachmentKey
+    }
+    let fingerprint: DeviceFingerprint
+    let resolvedProfile: String?
 }

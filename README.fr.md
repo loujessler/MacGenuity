@@ -23,7 +23,7 @@
 
 - **Suivre la batterie.** L’anneau dans la barre des menus indique le pourcentage de batterie et l’état de charge. Les réglages proposent une alerte de batterie faible et un historique sur dix heures.
 - **Régler la souris.** Avec la Pulsefire Haste Wireless d’origine, le menu affiche le niveau DPI actif et l’éclairage de la molette. Les réglages permettent de modifier cinq niveaux DPI, d’enregistrer des préréglages d’éclairage et de réaffecter les boutons compatibles.
-- **Gérer le micro.** Vérifiez si le son est coupé et si le micro est l’entrée par défaut. Réglez le niveau d’entrée sur les modèles compatibles et commandez la sourdine matérielle de certaines révisions du SoloCast. Le QuadCast 2 S dispose aussi d’un éditeur d’éclairage LED par LED.
+- **Gérer le micro.** Vérifiez si le son est coupé et si le micro est l’entrée par défaut. Réglez le niveau d’entrée sur les modèles compatibles et commandez la sourdine matérielle de certaines révisions du SoloCast. Le QuadCast 2 S dispose aussi d’un éditeur d’éclairage LED par LED. Sélectionnez une LED avec les flèches et colorez-la avec la barre d’espace.
 
 ## Installation
 
@@ -96,6 +96,8 @@ Les vues SwiftUI observent un `DeviceViewModel` isolé sur le MainActor. Les req
 ```bash
 bash Tests/Regression/run.sh
 bash Tests/QuadCast2S/run.sh
+swift Tests/Regression/DonationTests.swift
+python3 -B Tests/Regression/release_test.py
 python3 Tests/Regression/installer_test.py
 python3 Tests/Regression/relaunch_test.py
 python3 Tests/Regression/relaunch_test.py --reset

@@ -74,6 +74,11 @@ struct MicrophoneInfo: Identifiable, Equatable {
         name.isEmpty ? String(localized: "HyperX microphone") : name
     }
 
+    static func hertz(_ sampleRate: Double?) -> Int? {
+        guard let sampleRate, sampleRate.isFinite, sampleRate >= 1 else { return nil }
+        return Int(exactly: sampleRate.rounded(.towardZero))
+    }
+
     var isSoloCast: Bool {
         name.localizedCaseInsensitiveContains("solocast") || uid.localizedCaseInsensitiveContains("solocast")
     }
@@ -348,23 +353,6 @@ enum LEDEffect: Int, CaseIterable, Identifiable, Codable {
 
     /// Speed has no effect for static colour — animations need it.
     var usesSpeed: Bool { self != .staticColor }
-}
-
-/// Higher-level mode used by the UI. Decouples user intent ("I want a steady
-/// colour") from the raw protocol byte, and makes capability gating explicit.
-enum LEDMode: String, CaseIterable, Identifiable, Codable {
-    case off
-    case `static`
-    case experimental
-
-    var id: String { rawValue }
-    var title: String {
-        switch self {
-        case .off:          return String(localized: "Off")
-        case .static:       return String(localized: "Static")
-        case .experimental: return String(localized: "Experimental")
-        }
-    }
 }
 
 /// Authorization state for HID input monitoring.

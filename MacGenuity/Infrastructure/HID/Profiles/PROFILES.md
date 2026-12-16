@@ -4,15 +4,15 @@ A *profile* describes one HyperX product family: how to identify it, which featu
 
 ## TL;DR
 
-1. Capture packets sent by the official software (or this app's diagnostics window) for your device.
+1. Capture packets sent by the official software for your device.
 2. Copy `DefaultHyperXProfile.swift` to `MyDeviceProfile.swift` and adjust packet bytes.
-3. Tighten the `match(_:)` function so it returns a confidence > 0.7 only for *your* device.
-4. Register your profile in `ProfileRegistry.init()`.
+3. Tighten the `match(_:)` function so it returns a confidence > 0.95 only for *your* device.
+4. Register your profile in `ProfileRegistry.profiles`.
 5. Open a PR.
 
 ## What a profile must implement
 
-A profile is a class conforming to [`DeviceProfile`](../../../Domain/DeviceProfile.swift). The protocol is small:
+A profile is an immutable Sendable class conforming to [`DeviceProfile`](../../../Domain/DeviceProfile.swift). The protocol is small:
 
 | Method | Purpose |
 | --- | --- |
@@ -37,7 +37,7 @@ If your device already shows up in the candidates list (the app sees it as Hyper
 
 - The window lists every HyperX-shaped HID interface with its full fingerprint (VID/PID, usage page, report sizes).
 - The "Send raw" panel lets you paste a hex packet (e.g. `D2 20 00 08 FF 00 00 ...`) and inspect the response.
-- Every input report and every send/receive is logged in the live tail with full byte dumps.
+- Filter by level shows messages already collected. The packet panel targets the active, supported mouse only. The candidate list is for inspection. Normal builds start at Info and do not collect full packet dumps. Copy the explicit response from the panel and remove any personal identifiers before sharing.
 
 Use this to verify packets you've collected from another source, or to probe the device's response to small variations of known packets.
 
@@ -45,7 +45,7 @@ Use this to verify packets you've collected from another source, or to probe the
 
 For commands not yet documented anywhere, capture the USB traffic from the official software:
 
-- **macOS**: `Wireshark` with `usbmon` enabled. Connect the device, start `NGENUITY` on Windows or boot a Windows VM, capture, decode the HID reports.
+- **macOS** supports the local regression suites below. For a Windows VM, capture inside the guest with the USB device passed through.
 - **Windows**: USBPcap + Wireshark.
 - **Linux**: `usbmon` + Wireshark.
 
@@ -66,16 +66,14 @@ If you base a profile on one of these, credit them in the `author` string.
 The registry calls `match(_:)` against every detected candidate and picks the highest scorer. Conventions:
 
 - `0.0` — opt out completely.
-- `0.5` — matches by product-name keyword only.
-- `0.7` — matches the family but not the exact PID. (Beats `DefaultHyperXProfile`'s `0.6` ceiling.)
-- `0.95` — exact VID + PID match.
-- `1.0` — signature byte sequence in info report (only if you need to disambiguate within a family).
 
-The default profile caps itself at `0.95` so a more specific profile with `> 0.95` will always win. Stay below `0.95` unless you genuinely match a specific device.
+The generic profile requires a recognized Pulsefire model plus 64-byte feature reports or a 64-byte input/output pair. Its additive score includes 0.6 for a known vendor and is capped at 0.95. A family score of 0.7 can lose to the generic driver. Reserve 1.0 for a verified model, usage and report layout. Test the actual winner and the input-only interfaces of a composite receiver.
 
 ## Testing your profile
 
-There is no automated harness — each device is physical. Manual checklist:
+Run `bash Tests/Regression/run.sh` and `bash Tests/QuadCast2S/run.sh` from the repository root. Add captured replies, expected packets, truncated data and selection cases to the appropriate suite. These tests use no hardware.
+
+Then check the advertised capabilities on the target device.
 
 - [ ] Build and launch with your device plugged in.
 - [ ] **Menu → Diagnostics** confirms the resolved profile is yours (the badge shows `identifier`).
@@ -99,7 +97,7 @@ let capabilities: DeviceCapabilities = [.info, .battery]
 Open a PR with:
 
 - `MyDeviceProfile.swift` under this folder
-- The `register(MyDeviceProfile())` line in `ProfileRegistry.init()`
+- The `MyDeviceProfile()` line in `ProfileRegistry.profiles`
 - A short note in your PR description: device name, VID/PID, where you got the protocol from, what you tested
 
 Include a screenshot of **Menu → Diagnostics** showing the device matched if you can.

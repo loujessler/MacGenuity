@@ -101,6 +101,11 @@ struct DeviceFingerprint: Equatable {
         return modelInterfaceKey
     }
 
+    func preferenceKey(hasteID: Data?) -> String {
+        guard isPulsefireHasteWireless, let hasteID else { return stableKey }
+        return "haste:" + hasteID.base64EncodedString()
+    }
+
     var attachmentKey: String { registryEntryID.map { "registry:\($0)" } ?? stableKey }
 
     // Vendor-defined interfaces carry device commands rather than standard input events.
@@ -136,7 +141,7 @@ struct DeviceFingerprint: Equatable {
 /// Profiles are registered with `ProfileRegistry`. The registry asks each
 /// profile for a `match(...)` confidence score against a discovered device;
 /// the highest scorer wins. Return `0.0` to opt out.
-protocol DeviceProfile: AnyObject {
+protocol DeviceProfile: AnyObject, Sendable {
     /// Stable identifier shown in logs and diagnostics.
     var identifier: String { get }
     /// Friendly name for the UI ("HyperX Pulsefire Haste 2 Wireless").

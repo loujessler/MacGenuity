@@ -113,16 +113,13 @@
 "DPI" = "DPI";
 "DPI %lld" = "DPI %lld";
 "DPI cycle" = "DPI-Stufen wechseln";
-"DPI failed: %@" = "DPI-Fehler: %@";
 "DPI level %lld indicator colour" = "Anzeigefarbe für DPI-Stufe %lld";
 "DPI level %lld selected" = "DPI-Stufe %lld ausgewählt";
 "DPI level %lld sensitivity" = "Empfindlichkeit für DPI-Stufe %lld";
-"DPI level %lld set to %lld" = "DPI-Stufe %lld auf %lld gesetzt";
 "DPI settings failed: %@" = "DPI-Einstellungen fehlgeschlagen: %@";
 "DPI settings saved · active level %lld" = "DPI-Einstellungen gespeichert · aktive Stufe %lld";
 "DPI toggle" = "DPI-Umschalter";
 "Dark" = "Dunkel";
-"Debug" = "Debug";
 "Default input" = "Standardeingang";
 "Delete" = "Löschen";
 "Delete preset" = "Voreinstellung löschen";
@@ -208,7 +205,6 @@
 "Left click" = "Linksklick";
 "Legacy shortcut (⌘[)" = "Früherer Kurzbefehl (⌘[)";
 "Legacy shortcut (⌘])" = "Früherer Kurzbefehl (⌘])";
-"Level" = "Stufe";
 "Light" = "Hell";
 "Lighting" = "Beleuchtung";
 "Lighting animation stopped: %@" = "Beleuchtungsanimation gestoppt: %@";
@@ -230,7 +226,6 @@
 "MacGenuity Settings" = "MacGenuity-Einstellungen";
 "MacGenuity effect" = "MacGenuity-Effekt";
 "MacGenuity requires Input Monitoring" = "MacGenuity benötigt die Eingabeüberwachung";
-"Make active (applies + flashes colour)" = "Aktivieren und Anzeigefarbe kurz aufleuchten lassen";
 "Malformed HID report: %@." = "Fehlerhafter HID-Bericht: %@.";
 "Match system" = "Wie das System";
 "Media" = "Medien";
@@ -396,3 +391,11 @@
 "no lamp values" = "keine LED-Werte";
 "payload too short (%lld < %lld)" = "Nutzdaten zu kurz (%lld < %lld)";
 "—" = "—";
+"Paint LED" = "LED färben";
+"Column %lld, row %lld, %@" = "Spalte %lld, Zeile %lld, %@";
+"Use the arrow keys to move and Space to paint." = "Mit den Pfeiltasten bewegen und mit der Leertaste färben.";
+"Open in explorer" = "Im Blockchain-Explorer öffnen";
+"Filter by level" = "Nach Stufe filtern";
+"Make active" = "Aktivieren";
+"Select this level, then click Apply" = "Stufe auswählen und auf „Anwenden“ klicken";
+"Click Apply to save DPI changes" = "Zum Speichern der DPI-Änderungen auf „Anwenden“ klicken";

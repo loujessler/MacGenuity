@@ -18,7 +18,7 @@ struct QuadCast2SLampArrayAttributes: Equatable {
     let minimumUpdateIntervalMicroseconds: UInt32
 
     var maximumFramesPerSecond: Double {
-        guard minimumUpdateIntervalMicroseconds > 0 else { return 30 }
+        guard minimumUpdateIntervalMicroseconds > 0 else { return 0 }
         return 1_000_000 / Double(minimumUpdateIntervalMicroseconds)
     }
 }
@@ -232,7 +232,7 @@ struct QuadCast2SEffectConfiguration: Codable, Equatable {
     var framePlayback: QuadCast2SFramePlayback
 
     static let maximumPaletteColors = 8
-    static let customLampCount = 108
+    static let customLampCount = QuadCast2SLampLayout.count
     static let maximumCustomFrames = 32
 
     static let `default` = QuadCast2SEffectConfiguration(
@@ -399,6 +399,26 @@ struct QuadCast2SEffectConfiguration: Codable, Equatable {
 }
 
 enum QuadCast2SLampLayout {
+    static let columns = 12
+    static let rows = 9
+    static let count = columns * rows
+
+    struct Cursor: Equatable {
+        private(set) var column = 0
+        private(set) var row = 0
+        var lampID: Int { QuadCast2SLampLayout.lampID(column: column, row: row) }
+
+        mutating func move(x: Int, y: Int) {
+            column = min(columns - 1, max(0, column + x))
+            row = min(rows - 1, max(0, row + y))
+        }
+
+        mutating func select(column: Int, row: Int) {
+            self.column = min(columns - 1, max(0, column))
+            self.row = min(rows - 1, max(0, row))
+        }
+    }
+
     /// Hardware-verified 12-column × 9-row cylindrical layout. Runtime code
     /// interrogates report 3 and replaces this with live geometry; this copy
     /// keeps previews and offline tests accurate when no microphone is open.
@@ -416,10 +436,10 @@ enum QuadCast2SLampLayout {
             69_500, 79_900, 90_300, 100_700
         ]
 
-        return (0..<108).map { rawID in
-            let column = rawID / 9
-            let slot = rawID % 9
-            let row = column.isMultiple(of: 2) ? 8 - slot : slot
+        return (0..<count).map { rawID in
+            let column = rawID / rows
+            let slot = rawID % rows
+            let row = column.isMultiple(of: 2) ? rows - 1 - slot : slot
             return QuadCast2SLamp(
                 id: UInt16(rawID),
                 x: xs[column],
@@ -439,9 +459,9 @@ enum QuadCast2SLampLayout {
 
     /// UI grid coordinates use row 0 as the physical top of the microphone.
     static func lampID(column: Int, row: Int) -> Int {
-        let safeColumn = max(0, min(11, column))
-        let safeRow = max(0, min(8, row))
-        let slot = safeColumn.isMultiple(of: 2) ? 8 - safeRow : safeRow
-        return safeColumn * 9 + slot
+        let safeColumn = max(0, min(columns - 1, column))
+        let safeRow = max(0, min(rows - 1, row))
+        let slot = safeColumn.isMultiple(of: 2) ? rows - 1 - safeRow : safeRow
+        return safeColumn * rows + slot
     }
 }

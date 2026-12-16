@@ -118,43 +118,16 @@
       return addr.slice(0, 6) + "..." + addr.slice(-4);
     }
 
-    function openWalletOrExplorer(address, scheme) {
-      if (scheme) {
-        const url = scheme + ":" + address;
-
-        // Try the registered wallet handler first.
-        const iframe = document.createElement("iframe");
-        iframe.style.display = "none";
-        iframe.src = url;
-        document.body.appendChild(iframe);
-
-        // Fall back to the public explorer.
-        setTimeout(() => {
-          document.body.removeChild(iframe);
-          openExplorer(address);
-        }, 800);
-      } else {
-        openExplorer(address);
+    function createRow(title, address, network) {
+      const networks = {
+        polygon: [/^0x[0-9a-fA-F]{40}$/, "https://polygonscan.com/address/"],
+        tron: [/^T[1-9A-HJ-NP-Za-km-z]{33}$/, "https://tronscan.org/#/address/"],
+        bitcoin: [/^(bc1|[13])[a-zA-Z0-9]{20,87}$/, "https://www.blockchain.com/btc/address/"]
+      };
+      const [pattern, explorer] = networks[network];
+      if (typeof address !== "string" || !pattern.test(address)) {
+        throw new Error("Invalid address for " + title);
       }
-    }
-
-    function openExplorer(address) {
-      let url = null;
-
-      if (address.startsWith("bc1")) {
-        url = "https://www.blockchain.com/btc/address/" + address;
-      } else if (address.startsWith("T")) {
-        url = "https://tronscan.org/#/address/" + address;
-      } else if (address.startsWith("0x")) {
-        url = "https://polygonscan.com/address/" + address;
-      }
-
-      if (url) {
-        window.open(url, "_blank", "noopener,noreferrer");
-      }
-    }
-
-    function createRow(title, address, scheme) {
       const card = document.createElement("div");
       card.className = "card";
 
@@ -183,14 +156,17 @@
 
       row.appendChild(addr);
 
-      if (scheme) {
-        const open = document.createElement("button");
-        open.innerText = "Open";
-        open.onclick = () => {
-          openWalletOrExplorer(address, scheme);
-        };
-        row.appendChild(open);
+      if (network === "bitcoin") {
+        const wallet = document.createElement("button");
+        wallet.innerText = "Wallet";
+        wallet.onclick = () => { window.location.href = "bitcoin:" + address; };
+        row.appendChild(wallet);
       }
+
+      const open = document.createElement("button");
+      open.innerText = "Explorer";
+      open.onclick = () => window.open(explorer + address, "_blank", "noopener,noreferrer");
+      row.appendChild(open);
 
       row.appendChild(copy);
 
@@ -209,7 +185,7 @@
         const root = document.getElementById("donations");
 
         root.appendChild(
-          createRow("USDT (Polygon)", data.usdt_polygon, "ethereum")
+          createRow("USDT (Polygon)", data.usdt_polygon, "polygon")
         );
 
         root.appendChild(

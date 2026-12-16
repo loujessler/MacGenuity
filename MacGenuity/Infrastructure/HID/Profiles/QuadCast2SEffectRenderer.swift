@@ -9,13 +9,33 @@
 import Foundation
 
 enum QuadCast2SEffectRenderer {
+    struct Prepared {
+        let configuration: QuadCast2SEffectConfiguration
+
+        init(_ source: QuadCast2SEffectConfiguration) {
+            configuration = source.normalized()
+        }
+
+        func render(lamps: [QuadCast2SLamp], elapsedTime: TimeInterval) -> [QuadCast2SLampValue] {
+            QuadCast2SEffectRenderer.renderPrepared(configuration, lamps: lamps, elapsedTime: elapsedTime)
+        }
+    }
+
     static func render(
         configuration source: QuadCast2SEffectConfiguration,
         lamps: [QuadCast2SLamp],
         elapsedTime: TimeInterval
     ) -> [QuadCast2SLampValue] {
+        Prepared(source).render(lamps: lamps, elapsedTime: elapsedTime)
+    }
+
+    private static func renderPrepared(
+        _ configuration: QuadCast2SEffectConfiguration,
+        lamps: [QuadCast2SLamp],
+        elapsedTime: TimeInterval
+    ) -> [QuadCast2SLampValue] {
         guard !lamps.isEmpty else { return [] }
-        let configuration = source.normalized()
+        let elapsedTime = elapsedTime.isFinite && abs(elapsedTime) < Double(Int.max) / 32 ? elapsedTime : 0
         let palette = configuration.palette
         let movement = elapsedTime
             * configuration.speed
@@ -236,6 +256,7 @@ enum QuadCast2SEffectRenderer {
         for configuration: QuadCast2SEffectConfiguration,
         elapsedTime: TimeInterval
     ) -> FrameSample? {
+        guard configuration.kind == .frameAnimator else { return nil }
         let count = configuration.customFrames.count
         guard count > 0 else { return nil }
         guard count > 1 else {

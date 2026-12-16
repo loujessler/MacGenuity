@@ -6,9 +6,9 @@ import IOKit.usb
 /// Address the verified UAC1 feature unit on the same physical port as the HAL input.
 enum SoloCastMute {
     // IOUSBLib's UUID macros are unavailable in Swift.
-    private static let userClient = CFUUIDCreateFromString(nil, "9DC7B780-9EC0-11D4-A54F-000A27052861" as CFString)!
-    private static let plugInType = CFUUIDCreateFromString(nil, "C244E858-109C-11D4-91D4-0050E4C6426F" as CFString)!
-    private static let deviceType = CFUUIDCreateFromString(nil, "152FC496-4891-11D5-9D52-000A27801E86" as CFString)!
+    private static var userClient: CFUUID { CFUUIDCreateFromString(nil, "9DC7B780-9EC0-11D4-A54F-000A27052861" as CFString)! }
+    private static var plugInType: CFUUID { CFUUIDCreateFromString(nil, "C244E858-109C-11D4-91D4-0050E4C6426F" as CFString)! }
+    private static var deviceType: CFUUID { CFUUIDCreateFromString(nil, "152FC496-4891-11D5-9D52-000A27801E86" as CFString)! }
 
     static func locationID(for uid: String) -> UInt32? {
         let parts = uid.split(separator: ":", omittingEmptySubsequences: false)

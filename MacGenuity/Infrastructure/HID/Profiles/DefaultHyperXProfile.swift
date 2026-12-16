@@ -16,15 +16,14 @@ final class DefaultHyperXProfile: DeviceProfile {
 
     let capabilities: DeviceCapabilities = [.info, .battery, .lighting, .dpiProfiles, .hasteDirect, .buttons]
 
-    func match(_ fp: DeviceFingerprint) -> Double {
-        let known: Set<Int> = [0x0951, 0x03F0]
+    static func recognizesMouse(_ fp: DeviceFingerprint) -> Bool {
         let lower = fp.lowercaseProduct
         // HP and Kingston vendor IDs also identify unrelated keyboards and
         // storage devices; they are not evidence of this mouse protocol.
         guard lower.contains("pulsefire"), !fp.isPulsefireHasteWireless,
               !(fp.vendorID == 0x03F0 && fp.productID == 0x0F98),
               !lower.contains("haste 2"), !lower.contains("haste2"),
-              !lower.contains("pulsefire mat"), !lower.contains("mouse pad") else { return 0 }
+              !lower.contains("pulsefire mat"), !lower.contains("mouse pad") else { return false }
 
         // Hard opt-out for non-mouse families. The HyperX VIDs are shared
         // across mice, headsets and microphones; a SoloCast on VID 0x03F0
@@ -34,9 +33,18 @@ final class DefaultHyperXProfile: DeviceProfile {
         // error with no obvious recovery.
         let nonMouseKeywords = ["cast", "cloud", "headset", "alloy"]
         if nonMouseKeywords.contains(where: { lower.contains($0) }) {
-            return 0
+            return false
         }
 
+        return true
+    }
+
+    func match(_ fp: DeviceFingerprint) -> Double {
+        let size = PacketUtils.packetSize
+        guard Self.recognizesMouse(fp),
+              fp.maxFeature >= size || (fp.maxOutput >= size && fp.maxInput >= size) else { return 0 }
+        let known: Set<Int> = [0x0951, 0x03F0]
+        let lower = fp.lowercaseProduct
         var score = 0.0
         if known.contains(fp.vendorID) { score += 0.6 }
         if lower.contains("hyperx")    { score += 0.15 }
@@ -138,44 +146,32 @@ final class DefaultHyperXProfile: DeviceProfile {
     }
 
     func dpiPackets(profile: Int, dpi: Int, dpiColor: RGBColor) -> [ProfilePacket] {
-        // NGENUITY uses an inconsistent profile encoding observed in the
-        // wire capture:
-        //   • `D3 02 P 02 ...` (DPI value) and `D3 03 P 03 ...` (indicator
-        //     color) take a 0-based profile in byte 2 (P = 0…4).
-        //   • `D3 00 00 01 N` (active-profile select) takes a **1-based**
-        //     profile in the payload byte (N = 1…5).
-        //   • `D3 01 00 01 BITS` uses bit `(profile - 1)` per level.
-        let zeroBased = UInt8(min(5, max(1, profile)) - 1)   // 0…4
-        let oneBased  = UInt8(min(5, max(1, profile)))       // 1…5
-        let safeDPI = min(16_000, max(50, (dpi / 50) * 50))
-        let step = safeDPI / 50
-        let safeColor = dpiColor.clamped()
+        // Preserve the legacy single-level command's enable-all bitmap.
+        let level = DPILevel(index: max(1, min(5, profile)), dpi: dpi, color: dpiColor, enabled: true)
+        return [enablePacket(bits: 0x1F)] + levelPackets(level) + [selectDPIPacket(level.index)]
+    }
 
-        // 1) enable profiles 1–5 (bit `(profile - 1)` per profile)
-        var enabledBits = 0
-        for p in 1...5 { enabledBits |= 1 << (p - 1) }
-        var enabled = Data(count: PacketUtils.packetSize)
-        enabled[0] = 0xD3; enabled[1] = 0x01; enabled[3] = 0x01; enabled[4] = UInt8(enabledBits)
+    private func enablePacket(bits: UInt8) -> ProfilePacket {
+        var bytes = PacketUtils.empty(command: 0xD3)
+        bytes[1] = 1
+        bytes[3] = 1
+        bytes[4] = bits
+        return ProfilePacket(bytes: bytes, label: "enableDPIProfiles bits=0x\(String(format: "%02X", bits))")
+    }
 
-        // 2) DPI value (profile 0-based)
-        var dpiValue = Data(count: PacketUtils.packetSize)
-        dpiValue[0] = 0xD3; dpiValue[1] = 0x02; dpiValue[2] = zeroBased; dpiValue[3] = 0x02
-        dpiValue[4] = UInt8(step & 0xFF); dpiValue[5] = UInt8((step >> 8) & 0xFF)
-
-        // 3) profile-change indicator color (profile 0-based)
-        var changeColor = Data(count: PacketUtils.packetSize)
-        changeColor[0] = 0xD3; changeColor[1] = 0x03; changeColor[2] = zeroBased; changeColor[3] = 0x03
-        changeColor[4] = UInt8(safeColor.red); changeColor[5] = UInt8(safeColor.green); changeColor[6] = UInt8(safeColor.blue)
-
-        // 4) select active profile (profile 1-based — see comment above)
-        var select = Data(count: PacketUtils.packetSize)
-        select[0] = 0xD3; select[3] = 0x01; select[4] = oneBased
-
+    /// The value and colour use a zero-based index. Selection is one-based.
+    private func levelPackets(_ level: DPILevel) -> [ProfilePacket] {
+        let index = UInt8(level.index - 1)
+        let dpi = DeviceDPIState.clampDPI(level.dpi, forHasteWireless: false)
+        let steps = dpi / 50
+        let rgb = level.color.clamped()
+        var value = PacketUtils.empty(command: 0xD3)
+        value.replaceSubrange(1...5, with: [2, index, 2, UInt8(steps & 0xFF), UInt8(steps >> 8)])
+        var color = PacketUtils.empty(command: 0xD3)
+        color.replaceSubrange(1...6, with: [3, index, 3, UInt8(rgb.red), UInt8(rgb.green), UInt8(rgb.blue)])
         return [
-            ProfilePacket(bytes: enabled,     label: "enableDPIProfiles bits=0x\(String(format: "%02X", enabledBits))"),
-            ProfilePacket(bytes: dpiValue,    label: "setDPIValue p=\(profile) dpi=\(safeDPI)"),
-            ProfilePacket(bytes: changeColor, label: "setDPIChangeColor p=\(profile)"),
-            ProfilePacket(bytes: select,      label: "selectDPIProfile p=\(profile)")
+            ProfilePacket(bytes: value, label: "setDPIValue p=\(level.index) dpi=\(dpi)"),
+            ProfilePacket(bytes: color, label: "setDPIChangeColor p=\(level.index)")
         ]
     }
 
@@ -213,45 +209,9 @@ final class DefaultHyperXProfile: DeviceProfile {
         // showed `0x1F` (all five enabled), so the per-bit mapping had
         // to be inferred — verified empirically: disabling profile 5
         // produced `0x0F`, profile 1 → bit 0, profile 5 → bit 4.
-        var bits = 0
-        for level in state.levels where level.enabled {
-            let oneBased = max(1, min(5, level.index))
-            bits |= 1 << (oneBased - 1)
-        }
-        var enabled = Data(count: PacketUtils.packetSize)
-        enabled[0] = 0xD3; enabled[1] = 0x01; enabled[3] = 0x01; enabled[4] = UInt8(bits)
-
-        var packets: [ProfilePacket] = [
-            ProfilePacket(bytes: enabled, label: "enableDPIProfiles bits=0x\(String(format: "%02X", bits))")
-        ]
-
-        // Per-level value + colour, ordered by 1-based index (matches NGENUITY).
-        for level in state.levels where level.enabled {
-            let zeroBased = UInt8(max(0, min(4, level.index - 1)))
-            let safeDPI = min(16_000, max(50, (level.dpi / 50) * 50))
-            let step = safeDPI / 50
-            let safeColor = level.color.clamped()
-
-            var value = Data(count: PacketUtils.packetSize)
-            value[0] = 0xD3; value[1] = 0x02; value[2] = zeroBased; value[3] = 0x02
-            value[4] = UInt8(step & 0xFF); value[5] = UInt8((step >> 8) & 0xFF)
-            packets.append(ProfilePacket(bytes: value,
-                label: "setDPIValue p=\(level.index) dpi=\(safeDPI)"))
-
-            var color = Data(count: PacketUtils.packetSize)
-            color[0] = 0xD3; color[1] = 0x03; color[2] = zeroBased; color[3] = 0x03
-            color[4] = UInt8(safeColor.red); color[5] = UInt8(safeColor.green); color[6] = UInt8(safeColor.blue)
-            packets.append(ProfilePacket(bytes: color,
-                label: "setDPIChangeColor p=\(level.index)"))
-        }
-
-        // Select active (1-based per pcap).
-        let oneBased = UInt8(state.activeProfile)
-        var select = Data(count: PacketUtils.packetSize)
-        select[0] = 0xD3; select[3] = 0x01; select[4] = oneBased
-        packets.append(ProfilePacket(bytes: select, label: "selectDPIProfile p=\(activeProfile)"))
-
-        return packets
+        let enabled = state.levels.filter(\.enabled)
+        let bits = enabled.reduce(UInt8.zero) { $0 | (1 << ($1.index - 1)) }
+        return [enablePacket(bits: bits)] + enabled.flatMap(levelPackets) + [selectDPIPacket(state.activeProfile)]
     }
 
     // MARK: - Button assignments (0xD4 — NGenuity2 protocol)

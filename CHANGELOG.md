@@ -4,6 +4,14 @@ All notable changes to MacGenuity are documented in this file.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.1.6] — 2026-12-16
+
+- Recover readable settings from partially damaged collections and preserve the original data before saving changes.
+- Keep identified Pulsefire Haste Wireless profiles together across USB and wireless use. Wait for the selected mouse after wake and keep previews separate from saved lighting.
+- Retry interrupted SoloCast mute reads, coalesce volume changes and confirm the selected CoreAudio channel.
+- Check QuadCast 2 S controller compatibility before sending frames, report interrupted effects and support keyboard painting.
+- Keep device serials and home paths out of normal logs. Update Sparkle to 2.11.0 and restrict updates to app bundles.
+
 ## [1.1.5] — 2026-12-02
 
 - The selected language, device refresh interval and low-battery threshold in Settings now use dark text in light mode and light text in dark mode. The Settings and More buttons in the menu bar panel follow the same colours.

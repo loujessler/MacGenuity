@@ -62,7 +62,7 @@ struct InteractiveColorPicker: View {
     private var preview: some View {
         HStack(spacing: 8) {
             RoundedRectangle(cornerRadius: 4)
-                .fill(swiftUIColor(color))
+                .fill(color.swiftUIColor)
                 .frame(height: 32)
                 .overlay(
                     RoundedRectangle(cornerRadius: 4)
@@ -105,7 +105,7 @@ struct InteractiveColorPicker: View {
                         color = swatch
                     } label: {
                         RoundedRectangle(cornerRadius: 3)
-                            .fill(swiftUIColor(swatch))
+                            .fill(swatch.swiftUIColor)
                             .frame(width: 22, height: 22)
                             .overlay(
                                 RoundedRectangle(cornerRadius: 3)
@@ -133,7 +133,7 @@ struct InteractiveColorPicker: View {
                         color = preset.rgb
                     } label: {
                         RoundedRectangle(cornerRadius: 3)
-                            .fill(swiftUIColor(preset.rgb))
+                            .fill(preset.rgb.swiftUIColor)
                             .frame(width: 22, height: 22)
                             .overlay(
                                 RoundedRectangle(cornerRadius: 3)
@@ -183,9 +183,6 @@ struct InteractiveColorPicker: View {
         }
     }
 
-    private func swiftUIColor(_ c: RGBColor) -> Color {
-        Color(red: Double(c.red) / 255, green: Double(c.green) / 255, blue: Double(c.blue) / 255)
-    }
 
     /// Pick black or white text depending on the swatch luminance.
     private func textColorOver(_ c: RGBColor) -> Color {

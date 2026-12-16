@@ -113,16 +113,13 @@
 "DPI" = "DPI";
 "DPI %lld" = "DPI %lld";
 "DPI cycle" = "Cycle DPI";
-"DPI failed: %@" = "Échec du réglage DPI : %@";
 "DPI level %lld indicator colour" = "Couleur du voyant du niveau DPI %lld";
 "DPI level %lld selected" = "Niveau DPI %lld sélectionné";
 "DPI level %lld sensitivity" = "Sensibilité du niveau DPI %lld";
-"DPI level %lld set to %lld" = "Niveau DPI %lld réglé sur %lld";
 "DPI settings failed: %@" = "Échec des réglages DPI : %@";
 "DPI settings saved · active level %lld" = "Réglages DPI enregistrés · niveau actif %lld";
 "DPI toggle" = "Sélecteur DPI";
 "Dark" = "Sombre";
-"Debug" = "Débogage";
 "Default input" = "Entrée par défaut";
 "Delete" = "Supprimer";
 "Delete preset" = "Supprimer le préréglage";
@@ -208,7 +205,6 @@
 "Left click" = "Clic gauche";
 "Legacy shortcut (⌘[)" = "Ancien raccourci (⌘[)";
 "Legacy shortcut (⌘])" = "Ancien raccourci (⌘])";
-"Level" = "Niveau";
 "Light" = "Clair";
 "Lighting" = "Éclairage";
 "Lighting animation stopped: %@" = "Animation de l’éclairage arrêtée : %@";
@@ -230,7 +226,6 @@
 "MacGenuity Settings" = "Réglages de MacGenuity";
 "MacGenuity effect" = "Effet MacGenuity";
 "MacGenuity requires Input Monitoring" = "MacGenuity nécessite la surveillance de l’entrée";
-"Make active (applies + flashes colour)" = "Activer et faire clignoter la couleur du niveau";
 "Malformed HID report: %@." = "Rapport HID mal formé : %@.";
 "Match system" = "Comme le système";
 "Media" = "Multimédia";
@@ -396,3 +391,11 @@
 "no lamp values" = "aucune valeur de LED";
 "payload too short (%lld < %lld)" = "données trop courtes (%lld < %lld)";
 "—" = "—";
+"Paint LED" = "Colorer la LED";
+"Column %lld, row %lld, %@" = "Colonne %lld, ligne %lld, %@";
+"Use the arrow keys to move and Space to paint." = "Utilisez les flèches pour vous déplacer et la barre d’espace pour colorer.";
+"Open in explorer" = "Ouvrir dans l’explorateur de blocs";
+"Filter by level" = "Filtrer par niveau";
+"Make active" = "Activer";
+"Select this level, then click Apply" = "Sélectionnez ce niveau, puis cliquez sur « Appliquer »";
+"Click Apply to save DPI changes" = "Cliquez sur « Appliquer » pour enregistrer les réglages DPI";

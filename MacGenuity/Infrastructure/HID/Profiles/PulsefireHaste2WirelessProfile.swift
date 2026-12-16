@@ -10,7 +10,7 @@ final class PulsefireHaste2WirelessProfile: DeviceProfile {
 
     func match(_ fp: DeviceFingerprint) -> Double {
         guard fp.vendorID == 0x03F0, fp.productID == 0x0F98, fp.isVendorControlInterface,
-              fp.maxInput >= 64, fp.maxOutput >= 64 else { return 0 }
+              fp.maxInput >= PacketUtils.packetSize, fp.maxOutput >= PacketUtils.packetSize else { return 0 }
         return 1
     }
 

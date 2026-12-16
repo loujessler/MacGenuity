@@ -21,8 +21,9 @@ while IFS= read -r -d '' file; do
 done < <(find "${ROOT}/MacGenuity/Domain" "${ROOT}/MacGenuity/Infrastructure" "${ROOT}/MacGenuity/Shared" -name '*.swift' -print0)
 
 swiftc -target "$(uname -m)-apple-macos13" -parse-as-library -warnings-as-errors \
-    "${SOURCES[@]}" "${ROOT}/MacGenuity/ViewModels/DeviceViewModel.swift" \
-    "${ROOT}/Tests/Regression/RegressionTests.swift" \
+    "${SOURCES[@]}" "${ROOT}/MacGenuity/ViewModels/"*.swift \
+    "$ROOT/Tests/Regression/RecoveryTests.swift" \
+    "$ROOT/Tests/Regression/RegressionTests.swift" \
     "${ROOT}/Tests/Regression/ViewModelTests.swift" \
     -o "${TEST_BINARY}"
 "${TEST_BINARY}"

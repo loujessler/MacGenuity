@@ -23,7 +23,7 @@
 
 - **See when to recharge.** The menu bar ring shows battery percentage and charging status. Settings offers low-battery alerts and up to 10 hours of battery history.
 - **Tune your mouse.** On the original Pulsefire Haste Wireless, see active DPI and wheel lighting in the menu. Edit five DPI levels, save lighting presets and remap supported buttons in Settings.
-- **Manage your microphone.** See mute and default input status, adjust the input level where supported, and control hardware mute on compatible SoloCast units. The QuadCast 2 S also has a per-LED lighting editor.
+- **Manage your microphone.** See mute and default input status, adjust the input level where supported, and control hardware mute on compatible SoloCast units. The QuadCast 2 S also has a per-LED lighting editor. Use the arrow keys to select a lamp and Space to paint it.
 
 ## Get started
 
@@ -96,6 +96,8 @@ SwiftUI views observe a main-actor `DeviceViewModel`. HID requests run on the de
 ```bash
 bash Tests/Regression/run.sh
 bash Tests/QuadCast2S/run.sh
+swift Tests/Regression/DonationTests.swift
+python3 -B Tests/Regression/release_test.py
 python3 Tests/Regression/installer_test.py
 python3 Tests/Regression/relaunch_test.py
 python3 Tests/Regression/relaunch_test.py --reset

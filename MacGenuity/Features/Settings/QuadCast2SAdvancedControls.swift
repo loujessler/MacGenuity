@@ -315,6 +315,8 @@ struct QuadCast2SAdvancedControls: View {
                 .font(.system(size: 10))
                 .frame(width: 62, alignment: .leading)
             Slider(value: value, in: range, step: step)
+                .accessibilityLabel(Text(label))
+                .accessibilityValue(valueText)
             Text(valueText)
                 .font(.system(size: 10, design: .monospaced))
                 .monospacedDigit()
@@ -333,7 +335,7 @@ struct QuadCast2SAdvancedControls: View {
                 ColorPicker(
                     "Brush",
                     selection: Binding(
-                        get: { color(from: paintColor) },
+                        get: { paintColor.swiftUIColor },
                         set: { paintColor = rgb(from: $0) }
                     ),
                     supportsOpacity: false
@@ -545,9 +547,9 @@ struct QuadCast2SAdvancedControls: View {
         Binding(
             get: {
                 guard configuration.palette.indices.contains(index) else {
-                    return color(from: PresetColor.purple.rgb)
+                    return PresetColor.purple.rgb.swiftUIColor
                 }
-                return color(from: configuration.palette[index])
+                return configuration.palette[index].swiftUIColor
             },
             set: { newColor in
                 guard configuration.palette.indices.contains(index) else { return }
@@ -577,21 +579,21 @@ struct QuadCast2SAdvancedControls: View {
 
     private func fillCustomWithPalette() {
         let palette = configuration.normalized().palette
-        replaceActiveCanvas(with: (0..<108).map { lampID in
-            let column = lampID / 9
+        replaceActiveCanvas(with: (0..<QuadCast2SLampLayout.count).map { lampID in
+            let column = lampID / QuadCast2SLampLayout.rows
             return QuadCast2SEffectRenderer.sample(
                 palette: palette,
-                at: Double(column) / 12
+                at: Double(column) / Double(QuadCast2SLampLayout.columns)
             )
         })
     }
 
     private func fillCustomWithSpectrum() {
-        replaceActiveCanvas(with: (0..<108).map { lampID in
-            let column = lampID / 9
-            let slot = lampID % 9
+        replaceActiveCanvas(with: (0..<QuadCast2SLampLayout.count).map { lampID in
+            let column = lampID / QuadCast2SLampLayout.rows
+            let slot = lampID % QuadCast2SLampLayout.rows
             return QuadCast2SEffectRenderer.hsv(
-                hue: Double(column) / 12 + Double(slot) / 54,
+                hue: Double(column) / Double(QuadCast2SLampLayout.columns) + Double(slot) / 54,
                 saturation: 1,
                 value: 1
             )
@@ -643,17 +645,6 @@ struct QuadCast2SAdvancedControls: View {
         previewFrameAnimation = false
     }
 
-    private func color(from rgb: RGBColor) -> Color {
-        let safe = rgb.clamped()
-        return Color(
-            .sRGB,
-            red: Double(safe.red) / 255,
-            green: Double(safe.green) / 255,
-            blue: Double(safe.blue) / 255,
-            opacity: 1
-        )
-    }
-
     private func rgb(from color: Color) -> RGBColor {
         let converted = NSColor(color).usingColorSpace(.sRGB) ?? NSColor.black
         return RGBColor(
@@ -668,24 +659,34 @@ private struct QuadCast2SLampCanvas: View {
     let configuration: QuadCast2SEffectConfiguration
     let epoch: Date
     let onPaint: ((Int) -> Void)?
+    @State private var cursor = QuadCast2SLampLayout.Cursor()
+    @FocusState private var focused: Bool
+    private typealias Grid = QuadCast2SLampLayout
 
-    var body: some View {
-        TimelineView(
+    private var selectedColor: String {
+        guard configuration.customColors.indices.contains(cursor.lampID) else { return "—" }
+        return "#" + configuration.customColors[cursor.lampID].hexString
+    }
+
+    private var grid: some View {
+        let renderer = QuadCast2SEffectRenderer.Prepared(configuration)
+        return TimelineView(
             .animation(
                 minimumInterval: configuration.kind.isAnimated ? 1 / 30 : 1,
-                paused: false
+                paused: !configuration.kind.isAnimated
             )
         ) { timeline in
             GeometryReader { geometry in
                 Canvas { context, size in
                     draw(
+                        renderer: renderer,
                         context: &context,
                         size: size,
                         elapsed: timeline.date.timeIntervalSince(epoch)
                     )
                 }
                 .contentShape(Rectangle())
-                .gesture(
+                .simultaneousGesture(
                     DragGesture(minimumDistance: 0)
                         .onChanged { gesture in
                             paint(at: gesture.location, size: geometry.size)
@@ -693,6 +694,42 @@ private struct QuadCast2SLampCanvas: View {
                 )
             }
         }
+    }
+
+    var body: some View {
+        Group {
+            if let onPaint {
+                // Native button activation supports Space on macOS 13 as well.
+                Button { onPaint(cursor.lampID) } label: { grid }
+                    .buttonStyle(.plain)
+                    .focused($focused)
+                    .accessibilityLabel("Paint LED")
+            } else {
+                grid
+            }
+        }
+        .onMoveCommand { direction in
+            guard onPaint != nil else { return }
+            switch direction {
+            case .left: cursor.move(x: -1, y: 0)
+            case .right: cursor.move(x: 1, y: 0)
+            case .up: cursor.move(x: 0, y: -1)
+            case .down: cursor.move(x: 0, y: 1)
+            default: break
+            }
+        }
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel("Paint LED")
+        .accessibilityValue(Text("Column \(cursor.column + 1), row \(cursor.row + 1), \(selectedColor)"))
+        .accessibilityHint("Use the arrow keys to move and Space to paint.")
+        .accessibilityAction { onPaint?(cursor.lampID) }
+        .accessibilityAdjustableAction { change in
+            let current = cursor.row * Grid.columns + cursor.column
+            let next = min(Grid.count - 1, max(0, current + (change == .increment ? 1 : -1)))
+            cursor.select(column: next % Grid.columns, row: next / Grid.columns)
+        }
+        .accessibilityHidden(onPaint == nil)
+        .help(onPaint == nil ? "Live preview" : "Use the arrow keys to move and Space to paint.")
         .frame(height: 118)
         .padding(6)
         .background(
@@ -706,21 +743,21 @@ private struct QuadCast2SLampCanvas: View {
     }
 
     private func draw(
+        renderer: QuadCast2SEffectRenderer.Prepared,
         context: inout GraphicsContext,
         size: CGSize,
         elapsed: TimeInterval
     ) {
-        let values = QuadCast2SEffectRenderer.render(
-            configuration: configuration,
+        let values = renderer.render(
             lamps: QuadCast2SLampLayout.knownQuadCast2S,
             elapsedTime: elapsed
         )
         let gap = 2.0
-        let cellWidth = (size.width - gap * 11) / 12
-        let cellHeight = (size.height - gap * 8) / 9
+        let cellWidth = (size.width + gap) / CGFloat(Grid.columns) - gap
+        let cellHeight = (size.height + gap) / CGFloat(Grid.rows) - gap
 
-        for column in 0..<12 {
-            for row in 0..<9 {
+        for column in 0..<Grid.columns {
+            for row in 0..<Grid.rows {
                 let lampID = QuadCast2SLampLayout.lampID(column: column, row: row)
                 guard values.indices.contains(lampID) else { continue }
                 let value = values[lampID]
@@ -743,15 +780,22 @@ private struct QuadCast2SLampCanvas: View {
                     Path(roundedRect: rect, cornerRadius: 2),
                     with: .color(color)
                 )
+                if focused, onPaint != nil, cursor.lampID == lampID {
+                    let outline = Path(roundedRect: rect, cornerRadius: 2)
+                    context.stroke(outline, with: .color(.black), lineWidth: 4)
+                    context.stroke(outline, with: .color(.white), lineWidth: 2)
+                }
             }
         }
     }
 
     private func paint(at location: CGPoint, size: CGSize) {
         guard let onPaint, size.width > 0, size.height > 0 else { return }
-        let column = max(0, min(11, Int(location.x / (size.width / 12))))
-        let row = max(0, min(8, Int(location.y / (size.height / 9))))
-        onPaint(QuadCast2SLampLayout.lampID(column: column, row: row))
+        focused = true
+        let x = min(1, max(0, location.x / size.width))
+        let y = min(1, max(0, location.y / size.height))
+        cursor.select(column: Int(x * CGFloat(Grid.columns)), row: Int(y * CGFloat(Grid.rows)))
+        onPaint(cursor.lampID)
     }
 }
 

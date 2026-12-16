@@ -11,6 +11,9 @@ import IOKit
 import IOKit.hid
 
 actor HyperXDeviceService: DeviceService {
+    private nonisolated let executor = HIDExecutor()
+    nonisolated var unownedExecutor: UnownedSerialExecutor { executor.asUnownedSerialExecutor() }
+
     private let logger: LoggerType
     private let registry: ProfileRegistry
     private var transport: HIDTransport?
@@ -120,12 +123,13 @@ actor HyperXDeviceService: DeviceService {
 
     // MARK: - Probe
 
-    func probe() async throws -> DeviceSnapshot {
+    func probe(linked: Bool?) async throws -> DeviceSnapshot {
         try ensureTransport()
         guard let transport, let profile = activeProfile else {
             throw HIDError.deviceNotFound
         }
 
+        let budget = HIDReadBudget()
         var firstError: HIDError?
         func readValue<T>(_ operation: () throws -> T) throws -> T? {
             do {
@@ -144,19 +148,19 @@ actor HyperXDeviceService: DeviceService {
         let infoRequests = profile.infoRequests()
         var info: MouseInfo?
         if profile.capabilities.contains(.info), !infoRequests.isEmpty {
-            info = try readValue { try executeRequest(infoRequests, transport: transport, parse: profile.parseInfo) }
+            info = try readValue { try executeRequest(infoRequests, transport: transport, budget: budget, parse: profile.parseInfo) }
         }
         let haste = activeFingerprint?.isPulsefireHasteWireless == true
         if haste, activeFingerprint?.productID == 0x028E {
-            let linked = try readValue {
-                try executeRequest([PulsefireHasteProfile.linkRequest], transport: transport, parse: PulsefireHasteProfile.isLinked)
+            let linked = try linked ?? readValue {
+                try executeRequest([PulsefireHasteProfile.linkRequest], transport: transport, budget: budget, parse: PulsefireHasteProfile.isLinked)
             }
             guard linked == true else {
                 return DeviceSnapshot(info: info, battery: nil, error: linked == false ? .mouseAsleep : firstError)
             }
             if info != nil {
                 info?.pairedMouseFirmware = try readValue {
-                    try executeRequest([PulsefireHasteProfile.pairedMouseInfoRequest], transport: transport,
+                    try executeRequest([PulsefireHasteProfile.pairedMouseInfoRequest], transport: transport, budget: budget,
                                        parse: profile.parseInfo).firmware
                 }
             }
@@ -164,17 +168,17 @@ actor HyperXDeviceService: DeviceService {
         var battery: BatteryState?
         let batteryRequests = profile.batteryRequests()
         if profile.capabilities.contains(.battery), !batteryRequests.isEmpty {
-            battery = try readValue { try executeRequest(batteryRequests, transport: transport, parse: profile.parseBattery) }
+            battery = try readValue { try executeRequest(batteryRequests, transport: transport, budget: budget, parse: profile.parseBattery) }
         }
         var dpi: DeviceDPIState?
         var wheelColour: WheelColour?
         if haste, battery != nil {
             dpi = try readValue {
-                try executeRequest([PulsefireHasteProfile.dpiRequest], transport: transport, parse: PulsefireHasteProfile.parseDPI)
+                try executeRequest([PulsefireHasteProfile.dpiRequest], transport: transport, budget: budget, parse: PulsefireHasteProfile.parseDPI)
             }
             wheelColour = try readValue {
                 try PulsefireHasteProfile.readWheelColour { packet in
-                    try executeRequest([packet], transport: transport, parse: { $0 })
+                    try executeRequest([packet], transport: transport, budget: budget, parse: { $0 })
                 }
             }
         }
@@ -214,44 +218,22 @@ actor HyperXDeviceService: DeviceService {
         }
         for packet in profile.lightingPackets(target: target, effect: effect, color: color,
                                               brightness: brightness, speed: speed) {
-            try send(packet, transport: transport)
+            try transmit(packet, transport: transport)
         }
 
         // Preview frames stay in RAM; commit only the settled user selection.
         if persist, let commit = profile.commitPacket(for: .lighting) {
             try Task.checkCancellation()
-            try send(commit, transport: transport)
+            try transmit(commit, transport: transport)
         }
 
         if includeHasteProbe, effect == .staticColor, profile.capabilities.contains(.hasteDirect) {
             if let setup = profile.hasteSetupPacket() {
-                try send(setup, transport: transport)
+                try transmit(setup, transport: transport)
             }
             if let frame = profile.hasteDirectFrame(color) {
-                try send(frame, transport: transport)
+                try transmit(frame, transport: transport)
             }
-        }
-    }
-
-    func applyDPI(profile: Int, dpi: Int) async throws {
-        try ensureTransport()
-        guard let transport, let active = activeProfile else {
-            throw HIDError.deviceNotFound
-        }
-        guard active.capabilities.contains(.dpiProfiles) else {
-            throw HIDError.unsupportedOperation(String(localized: "DPI"))
-        }
-
-        let packets = active.dpiPackets(profile: profile, dpi: dpi,
-                                        dpiColor: dpiColor(for: profile))
-        for packet in packets {
-            try send(packet, transport: transport)
-        }
-        // CRITICAL: NGENUITY ends every DPI batch with `DE 03 00`. Without
-        // it the device accepts writes but does not apply them — this was
-        // the cause of "DPI does not change when command is sent".
-        if let commit = active.commitPacket(for: .dpi) {
-            try send(commit, transport: transport)
         }
     }
 
@@ -264,9 +246,9 @@ actor HyperXDeviceService: DeviceService {
             throw HIDError.unsupportedOperation(String(localized: "DPI"))
         }
 
-        try send(active.selectDPIPacket(profile), transport: transport)
+        try transmit(active.selectDPIPacket(profile), transport: transport)
         if let commit = active.commitPacket(for: .dpi) {
-            try send(commit, transport: transport)
+            try transmit(commit, transport: transport)
         }
     }
 
@@ -276,7 +258,7 @@ actor HyperXDeviceService: DeviceService {
         return registry.representativeDevices(in: devices)
     }
 
-    func hasteConnection(for fingerprint: DeviceFingerprint) -> HasteConnection? {
+    func hasteConnection(for fingerprint: DeviceFingerprint) throws -> HasteConnection? {
         guard fingerprint.isPulsefireHasteWireless, registry.supportsMouseControls(fingerprint) else { return nil }
 
         func readConnection(using transport: HIDTransport) throws -> HasteConnection {
@@ -287,8 +269,16 @@ actor HyperXDeviceService: DeviceService {
             }
             let linked = fingerprint.isWiredPulsefireHaste ? nil
                 : try PulsefireHasteProfile.isLinked(read(PulsefireHasteProfile.linkRequest))
-            let identifier = linked == false ? nil
-                : try? PulsefireHasteProfile.parseIdentifier(read(PulsefireHasteProfile.identifierRequest))
+            var identifier: Data?
+            if linked != false {
+                do {
+                    identifier = try PulsefireHasteProfile.parseIdentifier(read(PulsefireHasteProfile.identifierRequest))
+                } catch HIDError.notPermitted {
+                    throw HIDError.notPermitted
+                } catch {
+                    logger.debug(.hid, "Mouse identifier unavailable")
+                }
+            }
             return HasteConnection(identifier: identifier, isLinked: linked)
         }
 
@@ -303,6 +293,8 @@ actor HyperXDeviceService: DeviceService {
             let probeTransport = HIDTransport(device: candidate.device, logger: logger)
             try probeTransport.open()
             return try readConnection(using: probeTransport)
+        } catch HIDError.notPermitted {
+            throw HIDError.notPermitted
         } catch {
             logger.debug(.hid, "Haste connection information unavailable: \(error.localizedDescription)")
             return nil
@@ -331,18 +323,14 @@ actor HyperXDeviceService: DeviceService {
 
         let packets = active.dpiBatchPackets(levels: levels, activeProfile: activeProfile)
         for packet in packets {
-            try send(packet, transport: transport)
+            try transmit(packet, transport: transport)
         }
         if let commit = active.commitPacket(for: .dpi) {
-            try send(commit, transport: transport)
+            try transmit(commit, transport: transport)
         }
     }
 
     // MARK: - Button assignments
-
-    func applyButtonAssignment(_ assignment: ButtonAssignment) async throws {
-        try await applyButtonAssignments([assignment])
-    }
 
     func applyButtonAssignments(_ assignments: [ButtonAssignment]) async throws {
         guard !assignments.isEmpty else { return }
@@ -360,10 +348,10 @@ actor HyperXDeviceService: DeviceService {
             return packets
         }
         for packet in packets {
-            try send(packet, transport: transport)
+            try transmit(packet, transport: transport)
         }
         if let commit = active.commitPacket(for: .buttons) {
-            try send(commit, transport: transport)
+            try transmit(commit, transport: transport)
         }
     }
 
@@ -375,7 +363,7 @@ actor HyperXDeviceService: DeviceService {
               let packet = profile.hasteDirectFrame(color) else {
             throw HIDError.deviceNotFound
         }
-        try send(packet, transport: transport, verbose: false)
+        try transmit(packet, transport: transport, verbose: false)
     }
 
     // MARK: - Diagnostics
@@ -464,13 +452,15 @@ actor HyperXDeviceService: DeviceService {
 
     private func executeRequest<T>(_ packets: [ProfilePacket],
                                    transport: HIDTransport,
+                                   budget: HIDReadBudget,
                                    parse: (Data) throws -> T) throws -> T
     {
         var lastError: Error?
         let requests = activeFingerprint?.probeRequests(packets) ?? packets
         for packet in requests {
+            try Task.checkCancellation()
             do {
-                guard let response = try transmit(packet, transport: transport) else {
+                guard let response = try transmit(packet, transport: transport, budget: budget) else {
                     throw HIDError.unexpectedResponse
                 }
                 return try parse(response)
@@ -520,6 +510,7 @@ actor HyperXDeviceService: DeviceService {
     @discardableResult
     private func transmit(_ packet: ProfilePacket,
                           transport: HIDTransport,
+                          budget: HIDReadBudget? = nil,
                           verbose: Bool = true) throws -> Data?
     {
         // Decide the actual send transport. `nil` means "try output, then feature".
@@ -536,17 +527,21 @@ actor HyperXDeviceService: DeviceService {
                 ? [packet.bytes, PacketUtils.withLeadingReportID(packet.bytes)]
                 : [packet.bytes]
             for report in reports {
+                // Share the feature timeout between the plain report and the
+                // optional report-ID fallback. Writes must finish atomically.
+                let limit = budget == nil ? 1_500 : 1_500 / reports.count
+                let timeout = try budget?.timeout(maximum: limit) ?? limit
                 do {
                     let response: Data?
                     switch packet.receive {
                     case .input:
                         response = try transport.sendAndAwaitInputReport(
                             report, as: sendKind, expectingCommand: command, reportID: packet.reportID,
-                            responsePrefix: packet.responsePrefix, timeoutMs: 1500)
+                            responsePrefix: packet.responsePrefix, timeoutMs: timeout)
                     case .feature:
                         try transport.send(report, as: sendKind, verbose: verbose)
                         response = try transport.pollReport(
-                            expectingCommand: command, as: .feature, attempts: 5, timeoutMs: 1500)
+                            expectingCommand: command, as: .feature, attempts: 5, timeoutMs: timeout)
                     case .none:
                         try transport.send(report, as: sendKind, verbose: verbose)
                         response = nil
@@ -574,14 +569,6 @@ actor HyperXDeviceService: DeviceService {
         throw lastError ?? HIDError.readTimeout
     }
 
-    @discardableResult
-    private func send(_ packet: ProfilePacket,
-                      transport: HIDTransport,
-                      verbose: Bool = true) throws -> Data?
-    {
-        try transmit(packet, transport: transport, verbose: verbose)
-    }
-
     private func transportKind(_ kind: ProfilePacket.SendKind) -> HIDTransport.ReportKind {
         switch kind {
         case .output:  return .output
@@ -589,15 +576,7 @@ actor HyperXDeviceService: DeviceService {
         }
     }
 
-    private nonisolated func dpiColor(for profile: Int) -> RGBColor {
-        switch profile {
-        case 1: return PresetColor.red.rgb
-        case 2: return PresetColor.blue.rgb
-        case 3: return PresetColor.yellow.rgb
-        case 4: return PresetColor.green.rgb
-        default: return PresetColor.white.rgb
-        }
-    }
+
 }
 
 private final class DeviceRemovalContext {
@@ -606,22 +585,4 @@ private final class DeviceRemovalContext {
     init(service: HyperXDeviceService) {
         self.service = service
     }
-}
-
-/// Snapshot exposed to the UI without leaking the profile object itself.
-struct ActiveProfileSnapshot: Equatable {
-    let identifier: String
-    let displayName: String
-    let author: String
-    let capabilities: DeviceCapabilities
-    let fingerprint: DeviceFingerprint
-}
-
-/// Diagnostics-friendly view of a discovered candidate.
-struct DiagnosticsCandidate: Identifiable {
-    var id: String {
-        fingerprint.attachmentKey
-    }
-    let fingerprint: DeviceFingerprint
-    let resolvedProfile: String?
 }

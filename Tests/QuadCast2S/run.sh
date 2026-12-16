@@ -22,6 +22,7 @@ swiftc \
     "${ROOT}/../../MacGenuity/Domain/QuadCast2SLighting.swift" \
     "${ROOT}/../../MacGenuity/Infrastructure/HID/Profiles/QuadCast2SProtocol.swift" \
     "${ROOT}/../../MacGenuity/Infrastructure/HID/Profiles/QuadCast2SEffectRenderer.swift" \
+    "${ROOT}/../../MacGenuity/Infrastructure/System/DefaultsCollection.swift" \
     "${ROOT}/../../MacGenuity/Infrastructure/System/QuadCast2SStateStore.swift" \
     "${ROOT}/QuadCast2STests.swift" \
     -o "${TEST_BINARY}"

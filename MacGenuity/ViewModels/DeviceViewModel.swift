@@ -11,11 +11,6 @@ import Combine
 import Foundation
 import SwiftUI
 
-extension Notification.Name {
-    static let hidDevicesChanged = Notification.Name("MacGenuity.hidDevicesChanged")
-    static let deviceDidChange = Notification.Name("MacGenuity.deviceDidChange")
-}
-
 @MainActor
 final class DeviceViewModel: ObservableObject {
     @Published private(set) var status: MouseStatus = .unknown
@@ -61,6 +56,7 @@ final class DeviceViewModel: ObservableObject {
 
     var showInputMonitoringHelp: (() -> Void)?
     private var requestedInputMonitoring = false
+    private var deniedHaste: [String: HIDAccessState] = [:]
     private var deniedAccessState: HIDAccessState?
     private var hidObserver: AnyCancellable?
     private var wakeObserver: AnyCancellable?
@@ -69,7 +65,12 @@ final class DeviceViewModel: ObservableObject {
     private var keepaliveTask: Task<Void, Never>?
     private var lightingSaveTask: Task<Void, Never>?
     private var lightingWriteInFlight = false
-    private var microphoneObserver: NSObjectProtocol?
+    private var microphoneObserver: AnyCancellable?
+    private var castRevision: UInt64 = 0
+    private var castSnapshotRevision: UInt64 = 0
+    private var animationObserver: AnyCancellable?
+    private var pendingVolumes: [String: (percent: Int, device: MicrophoneInfo)] = [:]
+    private var volumeTasks: [String: Task<Void, Never>] = [:]
     private var microphoneReadRevision: UInt64 = 0
     /// Restores the previous lighting state after a DPI profile colour flash.
     /// Cancellable so rapid radio clicks coalesce into one final restore.
@@ -80,6 +81,7 @@ final class DeviceViewModel: ObservableObject {
     /// Last fingerprint we've seen connected. Used to detect device-switch
     /// events and reload per-device state.
     private var lastFingerprintKey: String?
+    private var selectedHasteID: Data?
     private var observedHasteIDs: [String: Data] = [:]
     private var selectionGeneration: UInt64 = 0
     private var lightingGeneration: UInt64 = 0
@@ -109,22 +111,16 @@ final class DeviceViewModel: ObservableObject {
         self.logger = logger
         self.accessState = self.deviceService.currentAccessState()
 
-        // Refresh audio state as soon as CoreAudio reports a change.
-        microphoneObserver = NotificationCenter.default.addObserver(
-            forName: .microphoneStateChanged,
-            object: nil,
-            queue: .main
-        ) { [weak self] _ in
-            Task { @MainActor in
-                await self?.refreshMicrophones()
+        microphoneObserver = NotificationCenter.default.publisher(for: .microphoneStateChanged)
+            .debounce(for: .milliseconds(60), scheduler: RunLoop.main)
+            .sink { [weak self] _ in Task { @MainActor in await self?.refreshMicrophones() } }
+        animationObserver = NotificationCenter.default.publisher(for: .quadCastAnimationStopped)
+            .sink { [weak self] note in
+                Task { @MainActor in
+                    guard let self, note.object as AnyObject? === self.quadCast2SService else { return }
+                    await self.refreshQuadCast2S()
+                }
             }
-        }
-    }
-
-    deinit {
-        if let microphoneObserver {
-            NotificationCenter.default.removeObserver(microphoneObserver)
-        }
     }
 
     /// State for the currently active device, or default if none.
@@ -141,7 +137,7 @@ final class DeviceViewModel: ObservableObject {
 
     func start() {
         guard pollTask == nil else { return }
-        logger.info(.app, "DeviceViewModel started; log=\(FileLogger.shared.fileURL.path)")
+        logger.info(.app, "DeviceViewModel started")
         // Composite receivers publish several HID interfaces during one attachment.
         hidObserver = NotificationCenter.default.publisher(for: .hidDevicesChanged)
             .debounce(for: .milliseconds(200), scheduler: RunLoop.main)
@@ -151,8 +147,13 @@ final class DeviceViewModel: ObservableObject {
         wakeObserver = NSWorkspace.shared.notificationCenter.publisher(for: NSWorkspace.didWakeNotification)
             .receive(on: DispatchQueue.main)
             .sink { [weak self] _ in self?.refreshAfterWake() }
+        schedulePolling()
+    }
+
+    private func schedulePolling() {
+        pollTask?.cancel()
         pollTask = Task { [weak self] in
-            while !Task.isCancelled {
+            while !Task.isCancelled, self != nil {
                 await self?.refresh()
                 let interval = self?.pollInterval ?? 60
                 try? await Task.sleep(nanoseconds: UInt64(interval * 1_000_000_000))
@@ -168,6 +169,9 @@ final class DeviceViewModel: ObservableObject {
         refreshPending = false
         pollTask?.cancel(); pollTask = nil
         cancelLightingTasks()
+        for task in volumeTasks.values { task.cancel() }
+        volumeTasks.removeAll()
+        pendingVolumes.removeAll()
         let service = deviceService
         let castService = quadCast2SService
         Task {
@@ -178,7 +182,10 @@ final class DeviceViewModel: ObservableObject {
     }
 
     func setPollInterval(_ interval: TimeInterval) {
-        pollInterval = interval.isFinite ? min(900, max(minimumPollInterval, interval)) : 60
+        let next = interval.isFinite ? min(900, max(minimumPollInterval, interval)) : 60
+        guard next != pollInterval else { return }
+        pollInterval = next
+        if pollTask != nil { schedulePolling() }
         logger.info(.app, "pollInterval=\(pollInterval)")
     }
 
@@ -192,6 +199,9 @@ final class DeviceViewModel: ObservableObject {
         let generation = selectionGeneration
         accessState = state
         deniedAccessState = state
+        if let selectedDevice, selectedDevice.isPulsefireHasteWireless {
+            deniedHaste[selectedDevice.attachmentKey] = state
+        }
         clearDeviceState()
         if accessState == .granted {
             let message = String(localized: "macOS denied access to the device. Reconnect it and try again.")
@@ -226,6 +236,7 @@ final class DeviceViewModel: ObservableObject {
         selectionGeneration &+= 1
         clearDeviceState()
         deniedAccessState = nil
+        deniedHaste.removeAll()
         if status != .permissionRequired { status = .unknown }
         wakeTask = Task {
             // The USB identity may survive sleep even when its open handle is stale.
@@ -281,43 +292,70 @@ final class DeviceViewModel: ObservableObject {
 
     private func refreshOnce() async {
         var generation = selectionGeneration
+        history.refreshWindow()
         async let audioRefresh: Void = refreshMicrophones()
         // Enumeration can block in IOKit; run it on the service actor.
         let devices = await deviceService.availableDevices()
         guard generation == selectionGeneration else { return }
         let haste = devices.filter { $0.isPulsefireHasteWireless && registry.supportsMouseControls($0) }
         var connections: [String: HasteConnection] = [:]
+        let access = deviceService.currentAccessState()
+        let attached = Set(haste.map(\.attachmentKey))
+        deniedHaste = deniedHaste.filter { $0.value == access && attached.contains($0.key) }
         for device in haste {
-            connections[device.attachmentKey] = await deviceService.hasteConnection(for: device)
+            let key = device.attachmentKey
+            guard deniedHaste[key] == nil else { continue }
+            do {
+                connections[key] = try await deviceService.hasteConnection(for: device)
+            } catch HIDError.notPermitted {
+                guard generation == selectionGeneration else { return }
+                deniedHaste[key] = access
+            } catch {
+                logger.debug(.hid, "Haste link unavailable: \(error.localizedDescription)")
+            }
             guard generation == selectionGeneration else { return }
         }
-        let previousHasteID = selectedDevice.flatMap { hasteDeviceIDs[$0.attachmentKey] }
+        let previousHasteID = selectedHasteID
         let (selectable, identifiers) = devicesForConfiguration(from: devices, haste: haste, connections: connections)
         if devices != availableDevices {
-            deviceStates.setConnectedDevices(devices)
+            deviceStates.setConnectedDevices(devices, identified: Set(identifiers.keys))
             availableDevices = devices
         }
         if identifiers != hasteDeviceIDs { hasteDeviceIDs = identifiers }
         if selectable != configurableDevices { configurableDevices = selectable }
 
-        var mouse = selectable.first { selectedDevice?.matchesAttachment($0) == true }
-            ?? selectable.first { $0.stableKey == selectedDeviceKey }
-        if mouse == nil, let previousHasteID {
-            mouse = selectable.first { identifiers[$0.attachmentKey] == previousHasteID }
+        let candidates = selectable.filter(registry.supportsMouseControls)
+        var mouse = previousHasteID.flatMap { id in
+            candidates.first { identifiers[$0.attachmentKey] == id }
         }
-        if mouse == nil, let selectedDevice, selectedDevice.isPulsefireHasteWireless {
-            let hasteDevices = selectable.filter { $0.isPulsefireHasteWireless && registry.supportsMouseControls($0) }
-            if hasteDevices.count == 1, let alternate = hasteDevices.first,
-               selectedDevice.isWiredPulsefireHaste != alternate.isWiredPulsefireHaste {
+        if mouse == nil {
+            mouse = candidates.first { selectedDevice?.matchesAttachment($0) == true }
+                ?? candidates.first { $0.stableKey == selectedDeviceKey }
+            if wakeTask != nil, let previousHasteID, let candidate = mouse,
+               let id = observedHasteIDs[candidate.attachmentKey], id != previousHasteID {
+                mouse = nil
+            }
+        }
+        if mouse == nil, wakeTask == nil, let selectedDevice, selectedDevice.isPulsefireHasteWireless {
+            let alternates = candidates.filter(\.isPulsefireHasteWireless)
+            if alternates.count == 1, let alternate = alternates.first,
+               selectedDevice.isWiredPulsefireHaste != alternate.isWiredPulsefireHaste,
+               previousHasteID == nil || identifiers[alternate.attachmentKey] == nil {
                 mouse = alternate
             }
         }
         // While USB resumes, keep the user's target even if another receiver appears first.
         let waitingForReceiver = wakeTask != nil && selectedDevice != nil && mouse == nil
         if !waitingForReceiver {
-            mouse = mouse ?? selectable.first(where: registry.supportsMouseControls)
+            mouse = mouse ?? candidates.first
+            // A protected input interface may be the only one visible before consent.
+            // It may trigger the permission UI, never a write or a protocol probe.
+            if mouse == nil, access != .granted {
+                mouse = selectable.first { !$0.isVendorControlInterface && DefaultHyperXProfile.recognizesMouse($0) }
+            }
         }
-        if mouse != selectedDevice && !waitingForReceiver {
+        let identity = mouse.flatMap { identifiers[$0.attachmentKey] }
+        if !waitingForReceiver && (mouse != selectedDevice || identity != selectedHasteID) {
             beginSelection(mouse)
             generation = selectionGeneration
             await deviceService.setActiveDevice(mouse)
@@ -335,6 +373,8 @@ final class DeviceViewModel: ObservableObject {
         if microphones.contains(where: { $0.isQuadCast2S }) {
             await refreshQuadCast2S()
         } else {
+            castSnapshotRevision &+= 1
+            castRevision &+= 1
             quadCast2SState = .disconnected
             quadCast2SControlMessage = nil
         }
@@ -348,7 +388,7 @@ final class DeviceViewModel: ObservableObject {
         }
         guard deniedAccessState != accessState else { return }
         deniedAccessState = nil
-        if !mouse.isVendorControlInterface && accessState != .granted {
+        if deniedHaste[mouse.attachmentKey] == accessState || (!mouse.isVendorControlInterface && accessState != .granted) {
             await handleAccessDenied(accessState)
             return
         }
@@ -356,10 +396,10 @@ final class DeviceViewModel: ObservableObject {
         do {
             let dpiRevision = dpiSelectionRevision
             let lightingRevision = lightingGeneration
-            let snapshot = try await deviceService.probe()
+            let snapshot = try await deviceService.probe(linked: connections[mouse.attachmentKey]?.isLinked)
             guard let profile = await deviceService.snapshotProfile() else { throw HIDError.deviceNotFound }
             guard generation == selectionGeneration else { return }
-            let newKey = profile.fingerprint.stableKey
+            let newKey = profile.fingerprint.preferenceKey(hasteID: selectedHasteID)
             if activeProfile != profile { activeProfile = profile }
 
             // Detect device-switch and CLEAR cached state. Without this,
@@ -377,11 +417,7 @@ final class DeviceViewModel: ObservableObject {
                 self.wheelColour = nil
                 self.lastError = nil
                 self.lastUpdate = nil
-                logger.info(.app, "device switched to \(newKey)")
-                NotificationCenter.default.post(
-                    name: .deviceDidChange, object: nil,
-                    userInfo: ["fingerprint": profile.fingerprint]
-                )
+                logger.info(.app, "device switched to \(profile.fingerprint.modelInterfaceKey) session=\(selectionGeneration)")
                 lastFingerprintKey = newKey
             }
             let asleep = snapshot.error == .mouseAsleep
@@ -396,6 +432,13 @@ final class DeviceViewModel: ObservableObject {
                 }
             }
             if let newInfo = snapshot.info { self.info = newInfo }
+            // Subscribers hydrate synchronously and must see this device's readback.
+            if switched {
+                NotificationCenter.default.post(
+                    name: .deviceDidChange, object: nil,
+                    userInfo: ["fingerprint": profile.fingerprint]
+                )
+            }
             if let battery = snapshot.battery {
                 self.battery = battery
                 self.lastUpdate = Date()
@@ -405,7 +448,7 @@ final class DeviceViewModel: ObservableObject {
                         percent: battery.percent,
                         threshold: settings.lowBatteryThreshold,
                         isCharging: battery.isCharging,
-                        deviceName: info?.displayName ?? mouse.product, deviceKey: mouse.stableKey
+                        deviceName: info?.displayName ?? mouse.product, deviceKey: newKey
                     )
                     guard generation == selectionGeneration else { return }
                 }
@@ -455,9 +498,7 @@ final class DeviceViewModel: ObservableObject {
             let connection = connections[key]
             if let identifier = connection?.identifier { observedHasteIDs[key] = identifier }
             // An idle receiver cannot forward the identifier read. Reuse its last reply while it stays attached.
-            if connection?.identifier != nil || connection?.isLinked == false || device.isWiredPulsefireHaste {
-                identifiers[key] = observedHasteIDs[key]
-            }
+            identifiers[key] = observedHasteIDs[key]
         }
 
         let wiredIDs = Set(haste.filter(\.isWiredPulsefireHaste).compactMap { identifiers[$0.attachmentKey] })
@@ -475,6 +516,7 @@ final class DeviceViewModel: ObservableObject {
     }
 
     private func cancelLightingTasks() {
+        if let selectedDevice { deviceStates.previewLighting(nil, for: selectedDevice) }
         lightingGeneration &+= 1
         lightingWriteInFlight = false
         dpiFlashRestoreState = nil
@@ -513,8 +555,12 @@ final class DeviceViewModel: ObservableObject {
             // Persist as the last-applied state for THIS device.
             guard generation == selectionGeneration,
                   lightingRevision == lightingGeneration else { return }
-            if persist { presetStore.recordColor(state.color) }
-            deviceStates.record(lighting: state, for: fingerprint)
+            if persist {
+                presetStore.recordColor(state.color)
+                deviceStates.record(lighting: state, for: fingerprint)
+            } else {
+                deviceStates.previewLighting(state, for: fingerprint)
+            }
             if state.frameBrightness == 0 {
                 wheelColour = .off
             } else if state.effect == .spectrum || state.effect == .spectrumAlt {
@@ -557,6 +603,12 @@ final class DeviceViewModel: ObservableObject {
         }
     }
 
+    /// Wait for any current save or indicator restore without starting another operation.
+    func waitForPendingLighting() async {
+        await lightingSaveTask?.value
+        await dpiPreviewRestoreTask?.value
+    }
+
     private func usesDirectMode(_ state: DeviceLightingState) -> Bool {
         state.includeHasteProbe && state.effect == .staticColor
             && activeProfile?.capabilities.contains(.hasteDirect) == true
@@ -570,22 +622,6 @@ final class DeviceViewModel: ObservableObject {
             target: state.target, effect: state.effect, color: onboard ? state.color : state.effectiveColor,
             brightness: onboard ? state.frameBrightness : state.brightness, speed: state.speed,
             includeHasteProbe: persist && usesDirectMode(state), persist: persist)
-    }
-
-    /// Convenience overload kept for older callers and presets.
-    func applyLighting(target: LEDTarget,
-                       effect: LEDEffect,
-                       color: RGBColor,
-                       brightness: Int,
-                       opacity: Int = 255,
-                       speed: Int,
-                       includeHasteProbe: Bool) async
-    {
-        await applyLighting(state: DeviceLightingState(
-            target: target, effect: effect, color: color,
-            brightness: brightness, opacity: opacity,
-            speed: speed, includeHasteProbe: includeHasteProbe
-        ))
     }
 
     private func restoreDPIFlashIfNeeded() async throws {
@@ -637,30 +673,6 @@ final class DeviceViewModel: ObservableObject {
         }
     }
 
-    func applyDPI(profile: Int, dpi: Int) async {
-        guard let fingerprint = activeProfile?.fingerprint else { return }
-        let dpi = DeviceDPIState.clampDPI(dpi, forHasteWireless: fingerprint.isPulsefireHasteWireless)
-        let generation = selectionGeneration
-        dpiSelectionRevision &+= 1
-        let revision = dpiSelectionRevision
-        do {
-            try await restoreDPIFlashIfNeeded()
-            guard generation == selectionGeneration, revision == dpiSelectionRevision else { return }
-            try await deviceService.applyDPI(profile: profile, dpi: dpi)
-            guard generation == selectionGeneration, revision == dpiSelectionRevision else { return }
-            deviceStates.record(activeProfile: profile, dpi: dpi, for: fingerprint)
-            reportedDPI = currentDeviceState.dpi
-            dpiMessage = String(localized: "DPI level \(profile) set to \(dpi)")
-        } catch HIDError.notPermitted {
-            guard generation == selectionGeneration else { return }
-            await handleAccessDenied()
-        } catch {
-            guard generation == selectionGeneration, revision == dpiSelectionRevision else { return }
-            dpiMessage = String(localized: "DPI failed: \(error.localizedDescription)")
-            logger.error(.hid, "applyDPI: \(error.localizedDescription)")
-        }
-    }
-
     // MARK: - Microphones
 
     func applyMicrophoneMute(_ action: MicrophoneMuteAction, for mic: MicrophoneInfo) async {
@@ -677,7 +689,8 @@ final class DeviceViewModel: ObservableObject {
     }
 
     func observeSoloCastMute(for mic: MicrophoneInfo) async {
-        guard mic.hardwareMuted != nil else { return }
+        guard mic.isSoloCast, !mic.uid.isEmpty else { return }
+        var failures = 0
         while !Task.isCancelled {
             let revision = microphoneReadRevision
             let muted = await microphoneIO.hardwareMute(for: mic.uid)
@@ -687,19 +700,42 @@ final class DeviceViewModel: ObservableObject {
                 microphones[index].hardwareMuted = muted
                 microphoneMessages[mic.id] = nil
             }
-            guard microphones[index].hardwareMuted != nil else { return }
-            do { try await Task.sleep(nanoseconds: 1_000_000_000) } catch { return }
+            failures = muted == nil ? failures + 1 : 0
+            guard failures < 4 else { return }
+            let delay = failures == 0 ? 1000 : 250 << (failures - 1)
+            do { try await Task.sleep(for: .milliseconds(delay)) } catch { return }
         }
     }
 
-    /// Set software input volume on a HyperX microphone (0…100 %).
-    /// QuadCast / SoloCast may refuse this and require the hardware
-    /// gain dial — in that case `ok == false` and we surface a note.
-    func setMicrophoneVolume(_ percent: Int, for mic: MicrophoneInfo) async {
-        let scalar = Float(max(0, min(100, percent))) / 100.0
-        let (ok, snapshot) = await microphoneIO.setVolume(scalar, for: mic)
-        guard publishMicrophones(snapshot), microphones.contains(where: { $0.id == mic.id && $0.uid == mic.uid }) else { return }
-        microphoneMessages[mic.id] = ok ? nil : String(localized: "Input volume cannot be changed through CoreAudio")
+    /// Keep at most one worker and the latest slider value per microphone.
+    func setMicrophoneVolume(_ percent: Int, for mic: MicrophoneInfo) {
+        guard mic.canSetVolume, !mic.uid.isEmpty else { return }
+        let uid = mic.uid
+        pendingVolumes[uid] = (min(100, max(0, percent)), mic)
+        guard volumeTasks[uid] == nil else { return }
+        volumeTasks[uid] = Task { [weak self] in
+            while !Task.isCancelled {
+                do { try await Task.sleep(for: .milliseconds(60)) } catch { return }
+                guard let self else { return }
+                guard let edit = self.pendingVolumes.removeValue(forKey: uid),
+                      self.microphones.contains(where: { $0.uid == uid && $0.id == edit.device.id && $0.canSetVolume })
+                else {
+                    self.volumeTasks[uid] = nil
+                    return
+                }
+                let (ok, snapshot) = await self.microphoneIO.setVolume(Float(edit.percent) / 100, for: edit.device)
+                guard !Task.isCancelled else { return }
+                if self.publishMicrophones(snapshot), self.pendingVolumes[uid] == nil,
+                   self.microphones.contains(where: { $0.id == edit.device.id && $0.uid == uid }) {
+                    self.microphoneMessages[edit.device.id] = ok ? nil
+                        : String(localized: "Input volume cannot be changed through CoreAudio")
+                }
+                if self.pendingVolumes[uid] == nil {
+                    self.volumeTasks[uid] = nil
+                    return
+                }
+            }
+        }
     }
 
     func quadCast2SLightingPreference(
@@ -709,32 +745,26 @@ final class DeviceViewModel: ObservableObject {
     }
 
     func refreshQuadCast2S() async {
-        quadCast2SState = await quadCast2SService.snapshot()
-    }
-
-    func applyQuadCast2SLighting(
-        color: RGBColor,
-        brightness: Int,
-        for microphone: MicrophoneInfo
-    ) async {
-        var configuration = quadCast2SStates
-            .preference(for: microphone)
-            .configuration
-        configuration.kind = .solid
-        if configuration.palette.isEmpty {
-            configuration.palette = [color.clamped()]
-        } else {
-            configuration.palette[0] = color.clamped()
+        castSnapshotRevision &+= 1
+        let revision = castSnapshotRevision
+        let snapshot = await quadCast2SService.snapshot()
+        guard revision == castSnapshotRevision else { return }
+        quadCast2SState = snapshot
+        if snapshot.errorMessage != nil || !snapshot.isConnected { quadCast2SControlMessage = nil }
+        if snapshot.lightingMode == .autonomous,
+           let mic = microphones.first(where: { $0.isQuadCast2S }), canControlLighting(for: mic) {
+            var preference = quadCast2SStates.preference(for: mic)
+            if preference.mode != .autonomous {
+                preference.mode = .autonomous
+                quadCast2SStates.record(preference, for: mic)
+            }
         }
-        configuration.brightness = brightness
-        await applyQuadCast2SEffect(configuration, for: microphone)
     }
 
     func applyQuadCast2SEffect(
         _ source: QuadCast2SEffectConfiguration,
         for microphone: MicrophoneInfo
     ) async {
-        guard canControlLighting(for: microphone) else { return }
         let configuration = source.normalized()
         let mode: QuadCast2SLightingMode = configuration.kind == .solid
             ? .staticColor
@@ -743,47 +773,53 @@ final class DeviceViewModel: ObservableObject {
             mode: mode,
             configuration: configuration
         )
-        do {
+        let message = configuration.kind.isAnimated
+            ? String(localized: "\(configuration.kind.title) is running")
+            : String(localized: "\(configuration.kind.title) applied")
+        await changeQuadCastLighting(for: microphone, preference: preference, success: message) {
             try await quadCast2SService.applyLightingEffect(configuration)
-            quadCast2SStates.record(preference, for: microphone)
-            quadCast2SControlMessage = configuration.kind.isAnimated
-                ? String(localized: "\(configuration.kind.title) is running")
-                : String(localized: "\(configuration.kind.title) applied")
-            await refreshQuadCast2S()
-        } catch is CancellationError {
-            return
-        } catch QuadCast2SError.notPermitted {
-            quadCast2SControlMessage = QuadCast2SError.notPermitted.localizedDescription
-            await refreshQuadCast2S()
-        } catch {
-            quadCast2SControlMessage = String(localized: "Lighting failed: \(error.localizedDescription)")
-            logger.error(.lighting, "QuadCast 2 S lighting: \(error.localizedDescription)")
         }
     }
 
     func stopQuadCast2SEffect() async {
+        castRevision &+= 1
+        let revision = castRevision
         await quadCast2SService.stopLightingEffect()
+        guard revision == castRevision else { return }
         quadCast2SControlMessage = String(localized: "Effect paused on its current frame")
         await refreshQuadCast2S()
     }
 
     func restoreQuadCast2SAutonomousLighting(for microphone: MicrophoneInfo) async {
-        guard canControlLighting(for: microphone) else { return }
-        do {
+        var preference = quadCast2SStates.preference(for: microphone)
+        preference.mode = .autonomous
+        await changeQuadCastLighting(for: microphone, preference: preference,
+                                    success: String(localized: "Device animation restored")) {
             try await quadCast2SService.restoreAutonomousLighting()
-            var preference = quadCast2SStates.preference(for: microphone)
-            preference.mode = .autonomous
+        }
+    }
+
+    private func changeQuadCastLighting(for microphone: MicrophoneInfo,
+                                        preference: QuadCast2SLightingPreference, success: String,
+                                        operation: () async throws -> Void) async {
+        guard canControlLighting(for: microphone) else { return }
+        castRevision &+= 1
+        let revision = castRevision
+        quadCast2SControlMessage = nil
+        do {
+            try await operation()
+            guard revision == castRevision, canControlLighting(for: microphone) else { return }
             quadCast2SStates.record(preference, for: microphone)
-            quadCast2SControlMessage = String(localized: "Device animation restored")
+            quadCast2SControlMessage = success
             await refreshQuadCast2S()
         } catch is CancellationError {
             return
-        } catch QuadCast2SError.notPermitted {
-            quadCast2SControlMessage = QuadCast2SError.notPermitted.localizedDescription
-            await refreshQuadCast2S()
         } catch {
+            guard revision == castRevision else { return }
+            await refreshQuadCast2S()
+            guard revision == castRevision else { return }
             quadCast2SControlMessage = String(localized: "Lighting failed: \(error.localizedDescription)")
-            logger.error(.lighting, "QuadCast 2 S autonomous mode: \(error.localizedDescription)")
+            logger.error(.lighting, "QuadCast 2 S lighting: \(error.localizedDescription)")
         }
     }
 
@@ -847,7 +883,9 @@ final class DeviceViewModel: ObservableObject {
         lastError = nil
         status = .unknown
         selectedDevice = fingerprint
-        history.selectDevice(fingerprint)
+        selectedHasteID = fingerprint.flatMap { hasteDeviceIDs[$0.attachmentKey] }
+        deviceStates.select(fingerprint, hasteID: selectedHasteID)
+        history.selectDevice(fingerprint, hasteID: selectedHasteID)
     }
 
     private static let dpiPreviewDuration: TimeInterval = 1.5
@@ -855,6 +893,8 @@ final class DeviceViewModel: ObservableObject {
     @discardableResult
     func selectDPIProfile(_ profile: Int, previewColor: RGBColor) async -> Bool {
         guard let fingerprint = activeProfile?.fingerprint else { return false }
+        var confirmed = reportedDPI ?? currentDeviceState.dpi
+        guard confirmed.isEnabled(profile) else { return false }
         let generation = selectionGeneration
         let lightingRevision = lightingGeneration
         dpiSelectionRevision &+= 1
@@ -874,8 +914,9 @@ final class DeviceViewModel: ObservableObject {
             return false
         }
         guard generation == selectionGeneration, revision == dpiSelectionRevision else { return false }
-        deviceStates.update(fingerprint) { $0.dpi.activeProfile = profile }
-        reportedDPI?.activeProfile = profile
+        confirmed.activeProfile = profile
+        deviceStates.record(dpi: confirmed, for: fingerprint)
+        reportedDPI = confirmed
         dpiMessage = String(localized: "DPI level \(profile) selected")
 
         // PF002 already has the indicator colour for this slot. Replacing its
@@ -943,38 +984,5 @@ final class DeviceViewModel: ObservableObject {
                 try? await Task.sleep(nanoseconds: 1_000_000_000)
             }
         }
-    }
-}
-
-/// Serializes synchronous CoreAudio and USB calls away from AppKit.
-private actor MicrophoneIO {
-    struct Snapshot {
-        let revision: UInt64
-        let devices: [MicrophoneInfo]
-    }
-
-    private let service: AudioService
-    private var revision: UInt64 = 0
-
-    init(_ service: AudioService) { self.service = service }
-
-    func snapshot() -> Snapshot {
-        revision &+= 1
-        return Snapshot(revision: revision, devices: service.connectedMicrophones())
-    }
-
-    func hardwareMute(for uid: String) -> Bool? { service.soloCastHardwareMute(for: uid) }
-
-    func applyMute(_ action: MicrophoneMuteAction, for mic: MicrophoneInfo) -> (Bool?, Snapshot) {
-        let before = snapshot()
-        guard let current = before.devices.first(where: { $0.id == mic.id && $0.uid == mic.uid }),
-              current.allows(action) else { return (nil, before) }
-        let accepted = service.applyMicrophoneMute(action, for: current)
-        return (accepted, snapshot())
-    }
-
-    func setVolume(_ scalar: Float, for mic: MicrophoneInfo) -> (Bool, Snapshot) {
-        let written = service.setMicrophoneVolume(scalar, for: mic)
-        return (written, snapshot())
     }
 }

@@ -179,10 +179,10 @@ private struct GeneralPane: View {
 
             Section("Software updates") {
                 Toggle("Automatically check for updates", isOn: Binding(
-                    get: { updater.checksAutomatically }, set: updater.setChecksAutomatically
+                    get: { updater.checksAutomatically }, set: { updater.setChecksAutomatically($0) }
                 ))
                 Toggle("Automatically download and install", isOn: Binding(
-                    get: { updater.installsAutomatically }, set: updater.setInstallsAutomatically
+                    get: { updater.installsAutomatically }, set: { updater.setInstallsAutomatically($0) }
                 ))
                 .disabled(!updater.checksAutomatically)
                 Button("Check for Updates…", action: updater.check)
@@ -633,7 +633,7 @@ private struct LightingSection: View {
             Text("Colour").frame(width: 90, alignment: .leading)
             Button { editingColour.toggle() } label: {
                 HStack(spacing: 6) {
-                    RoundedRectangle(cornerRadius: 3).fill(swiftUIColor(color)).frame(width: 22, height: 16)
+                    RoundedRectangle(cornerRadius: 3).fill(color.swiftUIColor).frame(width: 22, height: 16)
                     Text("#\(color.hexString)").monospaced()
                 }
             }
@@ -771,14 +771,7 @@ private struct LightingSection: View {
                 Button("Save") {
                     let trimmed = presetName.trimmingCharacters(in: .whitespaces)
                     guard !trimmed.isEmpty else { return }
-                    let preset = LightingPreset(
-                        name: trimmed,
-                        target: target, effect: effect, color: color,
-                        brightness: Int(brightness.rounded()),
-                        opacity: Int(opacity.rounded()),
-                        speed: Int(speed.rounded()),
-                        includeHasteProbe: includeHasteProbe
-                    )
+                    let preset = LightingPreset(name: trimmed, state: snapshotState())
                     presetStore.add(preset)
                     presetName = ""
                 }
@@ -789,10 +782,10 @@ private struct LightingSection: View {
     }
 
     private func presetRow(_ preset: LightingPreset) -> some View {
-        let effect = onboard && preset.effect == .spectrumAlt ? LEDEffect.spectrum : preset.effect
+        let effect = onboard && preset.lightingState.effect == .spectrumAlt ? LEDEffect.spectrum : preset.lightingState.effect
         return HStack(spacing: 8) {
             RoundedRectangle(cornerRadius: 3)
-                .fill(swiftUIColor(preset.color))
+                .fill(preset.lightingState.color.swiftUIColor)
                 .frame(width: 14, height: 14)
                 .overlay(
                     RoundedRectangle(cornerRadius: 3)
@@ -800,7 +793,7 @@ private struct LightingSection: View {
                 )
             VStack(alignment: .leading, spacing: 0) {
                 Text(preset.name).font(.system(size: 12, weight: .medium))
-                Text("\(onboard ? effect.name : effect.title) · \(preset.color.hexString) · α=\(preset.opacity)")
+                Text("\(onboard ? effect.name : effect.title) · \(preset.lightingState.color.hexString) · α=\(preset.lightingState.opacity)")
                     .font(.system(size: 10))
                     .foregroundStyle(.secondary)
             }
@@ -875,9 +868,6 @@ private struct LightingSection: View {
         }
     }
 
-    private func swiftUIColor(_ c: RGBColor) -> Color {
-        Color(red: Double(c.red) / 255, green: Double(c.green) / 255, blue: Double(c.blue) / 255)
-    }
 }
 
 // MARK: - DPI (capability-gated)
@@ -885,8 +875,7 @@ private struct LightingSection: View {
 private struct DPISection: View {
     @ObservedObject var viewModel: DeviceViewModel
 
-    @State private var levels: [DPILevel] = DeviceDPIState.default.levels
-    @State private var activeProfile: Int = DeviceDPIState.default.activeProfile
+    @State private var dpiEditor = DPIEditorState()
     @State private var editingColourIndex: Int?
     private var onboard: Bool { viewModel.activeProfile?.fingerprint.isPulsefireHasteWireless == true }
 
@@ -896,6 +885,9 @@ private struct DPISection: View {
         }
         .onReceive(NotificationCenter.default.publisher(for: .deviceDidChange)) { _ in
             hydrate()
+        }
+        .onChange(of: viewModel.reportedDPI) { readback in
+            if let readback { dpiEditor.receive(readback.normalized(forHasteWireless: onboard)) }
         }
     }
 
@@ -915,36 +907,45 @@ private struct DPISection: View {
 
     private var levelsList: some View {
         VStack(spacing: 4) {
-            ForEach(levels.indices, id: \.self) { idx in
+            ForEach(dpiEditor.draft.levels.indices, id: \.self) { idx in
                 levelRow(index: idx)
             }
         }
     }
 
     private func levelRow(index: Int) -> some View {
-        let level = levels[index]
-        let isActive = level.index == activeProfile
+        let level = dpiEditor.draft.levels[index]
+        let isActive = level.index == dpiEditor.draft.activeProfile
+        let canSelectImmediately = (viewModel.reportedDPI ?? viewModel.currentDeviceState.dpi).isEnabled(level.index)
+        let selectionHelp: LocalizedStringKey = !canSelectImmediately ? "Select this level, then click Apply"
+            : (isActive ? "Active DPI level" : "Make active")
         let dpiBinding = Binding<Double>(
-            get: { Double(levels[index].dpi) },
-            set: { levels[index].dpi = DeviceDPIState.clampDPI(Int($0.rounded()), forHasteWireless: onboard) }
+            get: { Double(dpiEditor.draft.levels[index].dpi) },
+            set: { dpiEditor.draft.levels[index].dpi = DeviceDPIState.clampDPI(Int($0.rounded()), forHasteWireless: onboard) }
         )
         let enabledBinding = Binding<Bool>(
-            get: { levels[index].enabled },
+            get: { dpiEditor.draft.levels[index].enabled },
             set: { enabled in
-                guard enabled || levels.filter({ $0.enabled }).count > 1 else { return }
-                levels[index].enabled = enabled
-                if !enabled, activeProfile == level.index {
-                    activeProfile = levels.first(where: { $0.enabled })?.index ?? activeProfile
+                guard enabled || dpiEditor.draft.levels.filter({ $0.enabled }).count > 1 else { return }
+                dpiEditor.draft.levels[index].enabled = enabled
+                if !enabled, dpiEditor.draft.activeProfile == level.index {
+                    dpiEditor.draft.activeProfile = dpiEditor.draft.levels.first(where: { $0.enabled })?.index ?? dpiEditor.draft.activeProfile
                 }
             }
         )
 
         return HStack(spacing: 10) {
             Button {
-                let pickedColor = levels[index].color
+                guard canSelectImmediately else {
+                    // Newly enabled slots remain local until Apply writes the bitmap.
+                    dpiEditor.draft.activeProfile = level.index
+                    return
+                }
+                let pickedColor = dpiEditor.draft.levels[index].color
                 Task {
-                    if await viewModel.selectDPIProfile(level.index, previewColor: pickedColor) {
-                        activeProfile = level.index
+                    if await viewModel.selectDPIProfile(level.index, previewColor: pickedColor),
+                       dpiEditor.draft.isEnabled(level.index) {
+                        dpiEditor.draft.activeProfile = level.index
                     }
                 }
             } label: {
@@ -956,7 +957,7 @@ private struct DPISection: View {
             .disabled(!level.enabled)
             .accessibilityLabel("Select DPI level \(level.index)")
             .accessibilityValue(isActive ? "Active" : "Inactive")
-            .help(isActive ? "Active DPI level" : "Make active (applies + flashes colour)")
+            .help(selectionHelp)
 
             Text("DPI \(level.index)")
                 .font(.system(size: 12, weight: isActive ? .semibold : .regular))
@@ -982,7 +983,7 @@ private struct DPISection: View {
                 .toggleStyle(.switch)
                 .controlSize(.mini)
                 .labelsHidden()
-                .disabled(level.enabled && levels.filter(\.enabled).count == 1)
+                .disabled(level.enabled && dpiEditor.draft.levels.filter(\.enabled).count == 1)
                 .help("Enable / disable this level in the on-mouse DPI cycle")
         }
         .padding(.horizontal, 8)
@@ -994,37 +995,42 @@ private struct DPISection: View {
     }
 
     private func colorWell(for index: Int) -> some View {
-        let c = levels[index].color
+        let c = dpiEditor.draft.levels[index].color
         return Button { editingColourIndex = index } label: {
             RoundedRectangle(cornerRadius: 3)
-                .fill(Color(red: Double(c.red) / 255, green: Double(c.green) / 255, blue: Double(c.blue) / 255))
+                .fill(c.swiftUIColor)
                 .frame(width: 22, height: 15)
         }
-        .accessibilityLabel("DPI level \(levels[index].index) indicator colour")
+        .accessibilityLabel("DPI level \(dpiEditor.draft.levels[index].index) indicator colour")
         .accessibilityValue(c.hexString)
         .popover(isPresented: Binding(get: { editingColourIndex == index },
                                       set: { if !$0 { editingColourIndex = nil } })) {
-            InteractiveColorPicker(color: $levels[index].color, presetStore: viewModel.presetStore)
+            InteractiveColorPicker(color: $dpiEditor.draft.levels[index].color, presetStore: viewModel.presetStore)
                 .padding().frame(width: 330)
         }
     }
 
     private var footer: some View {
         HStack {
-            Text("Active: DPI \(activeProfile) (\(levels.first(where: { $0.index == activeProfile })?.dpi ?? 0))")
-                .font(.system(size: 11))
-                .foregroundStyle(.secondary)
+            Group {
+                if dpiEditor.hasChanges {
+                    Text("Click Apply to save DPI changes")
+                } else {
+                    Text("Active: DPI \(dpiEditor.draft.activeProfile) (\(dpiEditor.draft.levels.first(where: { $0.index == dpiEditor.draft.activeProfile })?.dpi ?? 0))")
+                }
+            }
+            .font(.system(size: 11))
+            .foregroundStyle(.secondary)
             Spacer()
             Button("Reset") {
-                levels = DeviceDPIState.default.levels
-                activeProfile = DeviceDPIState.default.activeProfile
+                dpiEditor.draft = .default
             }
             .secondarySettingsButton()
 
             Button {
                 Task {
-                    await viewModel.applyDPIBatch(levels: levels,
-                                                  activeProfile: activeProfile)
+                    await viewModel.applyDPIBatch(levels: dpiEditor.draft.levels,
+                                                  activeProfile: dpiEditor.draft.activeProfile)
                 }
             } label: {
                 Label("Apply", systemImage: "scope")
@@ -1034,9 +1040,9 @@ private struct DPISection: View {
     }
 
     private func hydrate() {
-        let s = (viewModel.reportedDPI ?? viewModel.currentDeviceState.dpi).normalized(forHasteWireless: onboard)
-        levels = s.levels
-        activeProfile = s.activeProfile
+        dpiEditor = DPIEditorState(confirmed: (viewModel.reportedDPI ?? viewModel.currentDeviceState.dpi)
+            .normalized(forHasteWireless: onboard))
+        editingColourIndex = nil
     }
 
 }
@@ -1048,7 +1054,7 @@ private struct SettingsSlider: View {
     var step: Double = 1
 
     var body: some View {
-        Slider(value: Binding(get: { value }, set: setValue), in: range)
+        Slider(value: Binding(get: { value }, set: { setValue($0) }), in: range)
             .focusable()
             .onMoveCommand { direction in
                 switch direction {
@@ -1333,11 +1339,7 @@ private struct MicrophoneDetail: View {
                     Slider(value: Binding(
                         get: { Double(volume) },
                         set: { newValue in
-                            Task {
-                                await viewModel.setMicrophoneVolume(
-                                    Int(newValue.rounded()), for: microphone
-                                )
-                            }
+                            viewModel.setMicrophoneVolume(Int(newValue.rounded()), for: microphone)
                         }
                     ), in: 0...100, step: 1)
                     .accessibilityLabel("Microphone input volume")
@@ -1369,8 +1371,8 @@ private struct MicrophoneDetail: View {
         VStack(alignment: .leading, spacing: 8) {
             Text("Hardware info").font(.headline)
             propertyRow(label: "UID", value: microphone.uid)
-            if let rate = microphone.sampleRate {
-                propertyRow(label: "Sample rate", value: "\(Int(rate)) Hz")
+            if let rate = MicrophoneInfo.hertz(microphone.sampleRate) {
+                propertyRow(label: "Sample rate", value: "\(rate) Hz")
             }
             propertyRow(label: "Input streams", value: "\(microphone.inputStreamCount)")
         }
@@ -1452,13 +1454,13 @@ private struct AboutPane: View {
                             .font(.headline)
                             .accessibilityAddTraits(.isHeader)
                         if !config.usdt_polygon.isEmpty {
-                            DonationRow(title: "USDT Polygon (PoS)", value: config.usdt_polygon, scheme: "ethereum")
+                            DonationRow(title: "USDT Polygon (PoS)", value: config.usdt_polygon, network: .polygon)
                         }
                         if !config.usdt_trc20.isEmpty {
-                            DonationRow(title: "USDT TRON (TRC20)", value: config.usdt_trc20, scheme: "tron")
+                            DonationRow(title: "USDT TRON (TRC20)", value: config.usdt_trc20, network: .tron)
                         }
                         if !config.btc.isEmpty {
-                            DonationRow(title: "Bitcoin", value: config.btc, scheme: "bitcoin")
+                            DonationRow(title: "Bitcoin", value: config.btc, network: .bitcoin)
                         }
                     }
                     .padding(14)
@@ -1476,7 +1478,7 @@ private struct AboutPane: View {
 private struct DonationRow: View {
     let title: String
     let value: String
-    let scheme: String?
+    let network: DonationNetwork
 
     @State private var copied = false
 
@@ -1484,36 +1486,6 @@ private struct DonationRow: View {
         let prefix = value.prefix(6)
         let suffix = value.suffix(4)
         return "\(prefix)...\(suffix)"
-    }
-
-    private func open() {
-        if let scheme,
-           let url = URL(string: "\(scheme):\(value)"),
-           NSWorkspace.shared.urlForApplication(toOpen: url) != nil {
-
-            NSWorkspace.shared.open(url)
-            return
-        }
-
-        openExplorer()
-    }
-
-    private func openExplorer() {
-        let urlString: String
-
-        if value.starts(with: "bc1") {
-            urlString = "https://www.blockchain.com/btc/address/\(value)"
-        } else if value.starts(with: "T") {
-            urlString = "https://tronscan.org/#/address/\(value)"
-        } else if value.starts(with: "0x") {
-            urlString = "https://polygonscan.com/address/\(value)"
-        } else {
-            return
-        }
-
-        if let url = URL(string: urlString) {
-            NSWorkspace.shared.open(url)
-        }
     }
 
     var body: some View {
@@ -1529,16 +1501,16 @@ private struct DonationRow: View {
 
             Spacer()
 
-            if scheme != nil {
-                Button {
-                    open()
-                } label: {
-                    Image(systemName: "arrow.up.right.square")
+            if let explorer = network.explorer(for: value) {
+                if network == .bitcoin, let wallet = URL(string: "bitcoin:" + value),
+                   NSWorkspace.shared.urlForApplication(toOpen: wallet) != nil {
+                    Link(destination: wallet) { Image(systemName: "wallet.pass") }
+                        .accessibilityLabel("Open in wallet")
+                        .help("Open in wallet")
                 }
-                .buttonStyle(.bordered)
-                .controlSize(.small)
-                .accessibilityLabel("Open \(title) address")
-                .help("Open in wallet")
+                Link(destination: explorer) { Image(systemName: "arrow.up.right.square") }
+                    .accessibilityLabel("Open \(title) address")
+                    .help("Open in explorer")
             }
 
             Button {

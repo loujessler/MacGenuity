@@ -7,7 +7,7 @@
 //
 
 import Foundation
-import os.log
+import os
 import Combine
 
 enum LogLevel: Int, Comparable {
@@ -70,34 +70,28 @@ extension LoggerType {
     func error(_ channel: LogChannel = .app, _ message: @autoclosure () -> String)   { log(.error,   channel, message()) }
 }
 
-final class FileLogger: LoggerType, ObservableObject {
+@MainActor
+final class DiagnosticLog: ObservableObject {
+    static let shared = DiagnosticLog()
+    @Published private(set) var tail: [LogEntry] = []
+
+    func add(_ entry: LogEntry) {
+        tail = Array((tail + [entry]).suffix(500))
+    }
+
+    func clearTail() { tail = [] }
+}
+
+final class FileLogger: LoggerType, Sendable {
     static let shared = FileLogger()
 
     let fileURL: URL
-    private let stateLock = NSLock()
-    private var storedMinimumLevel: LogLevel = .info
-    var minimumLevel: LogLevel {
-        get {
-            stateLock.lock(); defer { stateLock.unlock() }
-            return storedMinimumLevel
-        }
-        set {
-            stateLock.lock(); defer { stateLock.unlock() }
-            storedMinimumLevel = newValue
-        }
-    }
-
-    /// Live tail observed by the diagnostics window. Always replaces the
-    /// entire array (capped at `tailCapacity`) so SwiftUI gets a single
-    /// `objectWillChange` per write.
-    @Published private(set) var tail: [LogEntry] = []
-
+    private let nextID = OSAllocatedUnfairLock(initialState: UInt64.zero)
+    private let minimumLevel: LogLevel = .info
     private let queue = DispatchQueue(label: "io.github.loujessler.macgenuity.logger", qos: .utility)
     private let osLog = OSLog(subsystem: "io.github.loujessler.macgenuity", category: "app")
     private let maxBytes: UInt64 = 5 * 1024 * 1024
     private let pruneToBytes: Int = 4 * 1024 * 1024
-    private let tailCapacity = 500
-    private var nextID: UInt64 = 0
 
     private let formatter: DateFormatter = {
         let formatter = DateFormatter()
@@ -117,37 +111,29 @@ final class FileLogger: LoggerType, ObservableObject {
 
     func log(_ level: LogLevel, _ channel: LogChannel, _ message: @autoclosure () -> String) {
         guard level >= minimumLevel else { return }
-        let resolved = message()
+        let resolved = Self.redact(message())
         let timestamp = Date()
         let line = "\(formatter.string(from: timestamp)) [\(level.label)] [\(channel.rawValue)] \(resolved)"
         os_log("%{public}@", log: osLog, type: level.osLogType, line)
 
         let entry = LogEntry(id: assignID(), date: timestamp, level: level, channel: channel, message: resolved)
 
-        DispatchQueue.main.async { [weak self] in
-            guard let self else { return }
-            var tail = self.tail
-            tail.append(entry)
-            if tail.count > self.tailCapacity {
-                tail.removeFirst(tail.count - self.tailCapacity)
-            }
-            self.tail = tail
-        }
-
+        DispatchQueue.main.async { DiagnosticLog.shared.add(entry) }
         queue.async { [weak self] in
             self?.append(line + "\n")
         }
     }
 
-    func clearTail() {
-        DispatchQueue.main.async { [weak self] in self?.tail = [] }
+    static func redact(_ text: String) -> String {
+        text.replacingOccurrences(of: FileManager.default.homeDirectoryForCurrentUser.path, with: "~")
+            .replacingOccurrences(of: #":serial:\S+"#, with: ":serial:<redacted>", options: .regularExpression)
     }
 
     private func assignID() -> UInt64 {
-        stateLock.lock(); defer { stateLock.unlock() }
-        let id = nextID
-        nextID &+= 1
-        return id
+        nextID.withLock { id in
+            defer { id &+= 1 }
+            return id
+        }
     }
 
     private func append(_ line: String) {

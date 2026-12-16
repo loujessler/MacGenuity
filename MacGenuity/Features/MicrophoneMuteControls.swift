@@ -26,7 +26,7 @@ struct MicrophoneMuteControls: View {
                 .help(muted ? "Unmute microphone" : "Mute microphone")
             }
         }
-        .task(id: microphone.hardwareMuted == nil ? nil : microphone.uid) {
+        .task(id: "\(microphone.id):\(microphone.uid):\(microphone.hardwareMuted != nil)") {
             await viewModel.observeSoloCastMute(for: microphone)
         }
     }

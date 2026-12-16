@@ -113,16 +113,13 @@
 "DPI" = "DPI";
 "DPI %lld" = "DPI %lld";
 "DPI cycle" = "DPI cycle";
-"DPI failed: %@" = "DPI failed: %@";
 "DPI level %lld indicator colour" = "DPI level %lld indicator colour";
 "DPI level %lld selected" = "DPI level %lld selected";
 "DPI level %lld sensitivity" = "DPI level %lld sensitivity";
-"DPI level %lld set to %lld" = "DPI level %lld set to %lld";
 "DPI settings failed: %@" = "DPI settings failed: %@";
 "DPI settings saved · active level %lld" = "DPI settings saved · active level %lld";
 "DPI toggle" = "DPI toggle";
 "Dark" = "Dark";
-"Debug" = "Debug";
 "Default input" = "Default input";
 "Delete" = "Delete";
 "Delete preset" = "Delete preset";
@@ -208,7 +205,6 @@
 "Left click" = "Left click";
 "Legacy shortcut (⌘[)" = "Legacy shortcut (⌘[)";
 "Legacy shortcut (⌘])" = "Legacy shortcut (⌘])";
-"Level" = "Level";
 "Light" = "Light";
 "Lighting" = "Lighting";
 "Lighting animation stopped: %@" = "Lighting animation stopped: %@";
@@ -230,7 +226,6 @@
 "MacGenuity Settings" = "MacGenuity Settings";
 "MacGenuity effect" = "MacGenuity effect";
 "MacGenuity requires Input Monitoring" = "MacGenuity requires Input Monitoring";
-"Make active (applies + flashes colour)" = "Make active (applies + flashes colour)";
 "Malformed HID report: %@." = "Malformed HID report: %@.";
 "Match system" = "Match system";
 "Media" = "Media";
@@ -396,3 +391,11 @@
 "no lamp values" = "no lamp values";
 "payload too short (%lld < %lld)" = "payload too short (%lld < %lld)";
 "—" = "—";
+"Paint LED" = "Paint LED";
+"Column %lld, row %lld, %@" = "Column %lld, row %lld, %@";
+"Use the arrow keys to move and Space to paint." = "Use the arrow keys to move and Space to paint.";
+"Open in explorer" = "Open in explorer";
+"Filter by level" = "Filter by level";
+"Make active" = "Make active";
+"Select this level, then click Apply" = "Select this level, then click Apply";
+"Click Apply to save DPI changes" = "Click Apply to save DPI changes";

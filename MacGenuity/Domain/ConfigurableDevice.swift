@@ -17,7 +17,7 @@ enum ConfigurableDevice: Identifiable, Hashable {
     var id: String {
         switch self {
         case .hid(let fp, let hasteID):
-            return hasteID.map { "haste:" + $0.base64EncodedString() } ?? "hid:" + fp.attachmentKey
+            return hasteID == nil ? "hid:" + fp.attachmentKey : fp.preferenceKey(hasteID: hasteID)
         case .microphone(let m): return m.uid.isEmpty ? "audio-id:\(m.id)" : "mic:" + m.uid
         }
     }

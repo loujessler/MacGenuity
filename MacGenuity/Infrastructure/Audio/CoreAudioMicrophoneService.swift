@@ -15,13 +15,6 @@
 import CoreAudio
 import Foundation
 
-extension Notification.Name {
-    /// Fired by `CoreAudioMicrophoneService` when CoreAudio reports a
-    /// change on any tracked HyperX mic (device list / mute / volume).
-    /// Always delivered on the main queue.
-    static let microphoneStateChanged = Notification.Name("MacGenuity.microphoneStateChanged")
-}
-
 final class CoreAudioMicrophoneService: AudioService {
     private let logger: LoggerType
 
@@ -71,6 +64,7 @@ final class CoreAudioMicrophoneService: AudioService {
                 || haystack.contains("duocast") else { return nil }
 
             let mute = inputMute(for: device)
+            let volume = inputVolume(for: device)
             return MicrophoneInfo(
                 id: device,
                 name: name,
@@ -78,11 +72,11 @@ final class CoreAudioMicrophoneService: AudioService {
                 uid: uid,
                 sampleRate: doubleProperty(kAudioDevicePropertyNominalSampleRate, for: device),
                 inputStreamCount: streamCount,
-                volumePercent: volumePercent(for: device),
+                volumePercent: volume?.percent,
                 isMuted: mute?.muted,
                 isDefaultInput: device == defaultInput,
                 canSetMute: mute.map { isSettable($0.address, for: device) } ?? false,
-                canSetVolume: isInputPropertySettable(kAudioDevicePropertyVolumeScalar, for: device),
+                canSetVolume: volume?.writable ?? false,
                 hardwareMuted: soloCastHardwareMute(for: uid)
             )
         }
@@ -235,17 +229,6 @@ final class CoreAudioMicrophoneService: AudioService {
 
     // MARK: - Setters
 
-    private func isInputPropertySettable(_ selector: AudioObjectPropertySelector,
-                                         for device: AudioObjectID) -> Bool {
-        for element in [kAudioObjectPropertyElementMain, 1] {
-            var address = AudioObjectPropertyAddress(mSelector: selector,
-                mScope: kAudioDevicePropertyScopeInput,
-                mElement: AudioObjectPropertyElement(element))
-            if AudioObjectHasProperty(device, &address), isSettable(address, for: device) { return true }
-        }
-        return false
-    }
-
     private func isSettable(_ property: AudioObjectPropertyAddress, for device: AudioObjectID) -> Bool {
         var address = property
         var settable: DarwinBoolean = false
@@ -281,34 +264,16 @@ final class CoreAudioMicrophoneService: AudioService {
     func setMicrophoneVolume(_ scalar: Float, for mic: MicrophoneInfo) -> Bool {
         let deviceID = mic.id
         guard !mic.uid.isEmpty, stringProperty(kAudioDevicePropertyDeviceUID, for: deviceID) == mic.uid else { return false }
-        let clamped = max(0, min(1, scalar))
-        let written = writeInputScalar(kAudioDevicePropertyVolumeScalar,
-                                       value: clamped, for: deviceID)
-        logger.info(.audio, "setMicrophoneVolume(\(clamped)) device=\(deviceID) ok=\(written)")
-        return written
-    }
-
-    private func writeInputScalar(_ selector: AudioObjectPropertySelector,
-                                  value: Float,
-                                  for device: AudioObjectID) -> Bool
-    {
-        for element in [kAudioObjectPropertyElementMain, 1] {
-            var address = AudioObjectPropertyAddress(
-                mSelector: selector,
-                mScope: kAudioDevicePropertyScopeInput,
-                mElement: AudioObjectPropertyElement(element)
-            )
-            guard AudioObjectHasProperty(device, &address) else { continue }
-            var isSettable: DarwinBoolean = false
-            guard AudioObjectIsPropertySettable(device, &address, &isSettable) == noErr,
-                  isSettable.boolValue else { continue }
-            var local = Float32(value)
-            let size = UInt32(MemoryLayout<Float32>.size)
-            if AudioObjectSetPropertyData(device, &address, 0, nil, size, &local) == noErr {
-                return true
-            }
+        guard scalar.isFinite, let channel = inputVolume(for: deviceID), channel.writable else { return false }
+        var address = channel.address
+        var value = max(0, min(1, scalar))
+        let size = UInt32(MemoryLayout<Float32>.size)
+        let result = AudioObjectSetPropertyData(deviceID, &address, 0, nil, size, &value)
+        guard result == noErr, let actual = readVolume(address, for: deviceID) else {
+            logger.warning(.audio, "Could not confirm volume on element \(address.mElement), result=\(result)")
+            return false
         }
-        return false
+        return actual.percent == Int((value * 100).rounded())
     }
 
     // MARK: - Private
@@ -403,32 +368,38 @@ final class CoreAudioMicrophoneService: AudioService {
         return result == noErr ? Double(value) : nil
     }
 
-    private func volumePercent(for device: AudioObjectID) -> Int? {
-        guard let v = scalarInputProperty(kAudioDevicePropertyVolumeScalar, for: device) else {
-            return nil
+    struct VolumeChannel {
+        let address: AudioObjectPropertyAddress
+        let percent: Int
+        let writable: Bool
+
+        /// Prefer a controllable, readable channel. Keep read-only volume visible.
+        static func select(read: (AudioObjectPropertyAddress) -> VolumeChannel?) -> VolumeChannel? {
+            var fallback: VolumeChannel?
+            for element in [kAudioObjectPropertyElementMain, 1] {
+                let address = AudioObjectPropertyAddress(mSelector: kAudioDevicePropertyVolumeScalar,
+                    mScope: kAudioDevicePropertyScopeInput, mElement: element)
+                guard let channel = read(address) else { continue }
+                if channel.writable { return channel }
+                if fallback == nil { fallback = channel }
+            }
+            return fallback
         }
-        guard v.isFinite else { return nil }
-        return Int((max(0, min(1, v)) * 100).rounded())
     }
 
-    private func scalarInputProperty(_ selector: AudioObjectPropertySelector,
-                                     for device: AudioObjectID) -> Float?
-    {
-        for element in [kAudioObjectPropertyElementMain, 1] {
-            var address = AudioObjectPropertyAddress(
-                mSelector: selector,
-                mScope: kAudioDevicePropertyScopeInput,
-                mElement: AudioObjectPropertyElement(element)
-            )
-            guard AudioObjectHasProperty(device, &address) else { continue }
+    private func inputVolume(for device: AudioObjectID) -> VolumeChannel? {
+        VolumeChannel.select { readVolume($0, for: device) }
+    }
 
-            var value = Float32(0)
-            var size = UInt32(MemoryLayout<Float32>.size)
-            if AudioObjectGetPropertyData(device, &address, 0, nil, &size, &value) == noErr {
-                return Float(value)
-            }
-        }
-        return nil
+    private func readVolume(_ property: AudioObjectPropertyAddress, for device: AudioObjectID) -> VolumeChannel? {
+        var address = property
+        guard AudioObjectHasProperty(device, &address) else { return nil }
+        var value: Float32 = 0
+        var size = UInt32(MemoryLayout<Float32>.size)
+        guard AudioObjectGetPropertyData(device, &address, 0, nil, &size, &value) == noErr,
+              size == MemoryLayout<Float32>.size, value.isFinite else { return nil }
+        return VolumeChannel(address: address, percent: Int((max(0, min(1, value)) * 100).rounded()),
+                             writable: isSettable(address, for: device))
     }
 
     private func inputMute(for device: AudioObjectID) -> (muted: Bool, address: AudioObjectPropertyAddress)? {

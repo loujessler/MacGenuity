@@ -113,16 +113,13 @@
 "DPI" = "DPI";
 "DPI %lld" = "DPI %lld";
 "DPI cycle" = "Переключение DPI";
-"DPI failed: %@" = "Ошибка настройки DPI: %@";
 "DPI level %lld indicator colour" = "Цвет индикатора уровня DPI %lld";
 "DPI level %lld selected" = "Выбран уровень DPI %lld";
 "DPI level %lld sensitivity" = "Чувствительность уровня DPI %lld";
-"DPI level %lld set to %lld" = "Для уровня DPI %lld задано значение %lld";
 "DPI settings failed: %@" = "Не удалось сохранить DPI: %@";
 "DPI settings saved · active level %lld" = "Настройки DPI сохранены. Активный уровень: %lld";
 "DPI toggle" = "Переключатель DPI";
 "Dark" = "Тёмная";
-"Debug" = "Отладка";
 "Default input" = "Вход по умолчанию";
 "Delete" = "Удалить";
 "Delete preset" = "Удалить пресет";
@@ -208,7 +205,6 @@
 "Left click" = "Левый клик";
 "Legacy shortcut (⌘[)" = "Прежнее сочетание (⌘[)";
 "Legacy shortcut (⌘])" = "Прежнее сочетание (⌘])";
-"Level" = "Уровень";
 "Light" = "Светлая";
 "Lighting" = "Подсветка";
 "Lighting animation stopped: %@" = "Анимация подсветки остановлена: %@";
@@ -230,7 +226,6 @@
 "MacGenuity Settings" = "Настройки MacGenuity";
 "MacGenuity effect" = "Эффект MacGenuity";
 "MacGenuity requires Input Monitoring" = "MacGenuity требуется мониторинг ввода";
-"Make active (applies + flashes colour)" = "Сделать активным и мигнуть цветом уровня";
 "Malformed HID report: %@." = "Некорректный HID-отчёт: %@.";
 "Match system" = "Как в системе";
 "Media" = "Мультимедиа";
@@ -396,3 +391,11 @@
 "no lamp values" = "отсутствуют значения светодиодов";
 "payload too short (%lld < %lld)" = "недостаточно данных (%lld < %lld)";
 "—" = "—";
+"Paint LED" = "Закрасить светодиод";
+"Column %lld, row %lld, %@" = "Столбец %lld, строка %lld, %@";
+"Use the arrow keys to move and Space to paint." = "Выберите светодиод стрелками и нажмите пробел для закрашивания.";
+"Open in explorer" = "Открыть в обозревателе сети";
+"Filter by level" = "Фильтр по уровню";
+"Make active" = "Сделать активным";
+"Select this level, then click Apply" = "Выберите уровень и нажмите «Применить»";
+"Click Apply to save DPI changes" = "Нажмите «Применить», чтобы сохранить настройки DPI";

@@ -10,14 +10,11 @@ import Foundation
 
 enum PermissionError: Error, LocalizedError, Equatable {
     case inputMonitoringDenied
-    case inputMonitoringUnknown
 
     var errorDescription: String? {
         switch self {
         case .inputMonitoringDenied:
             return String(localized: "Input Monitoring permission is required. Open System Settings → Privacy & Security → Input Monitoring and enable MacGenuity.")
-        case .inputMonitoringUnknown:
-            return String(localized: "Input Monitoring permission status could not be determined.")
         }
     }
 }
@@ -30,7 +27,6 @@ enum HIDError: Error, LocalizedError, Equatable {
     case readFailed(Int32)
     case readTimeout
     case unexpectedResponse
-    case bufferOverflow(reportedLength: Int, capacity: Int)
     case malformedReport(reason: String)
     case invalidPacketSize(Int)
     case notPermitted
@@ -52,8 +48,6 @@ enum HIDError: Error, LocalizedError, Equatable {
             return String(localized: "Device did not respond in time.")
         case .unexpectedResponse:
             return String(localized: "Unexpected HID response format.")
-        case .bufferOverflow(let length, let capacity):
-            return String(localized: "HID report length \(length) exceeds buffer capacity \(capacity); dropping report.")
         case .malformedReport(let reason):
             return String(localized: "Malformed HID report: \(reason).")
         case .invalidPacketSize(let size):
@@ -69,7 +63,6 @@ enum HIDError: Error, LocalizedError, Equatable {
 enum QuadCast2SError: Error, LocalizedError, Equatable {
     case deviceNotFound
     case ambiguousController
-    case interfaceNotFound(String)
     case openFailed(Int32)
     case readReportFailed(reportID: Int, result: Int32)
     case writeReportFailed(reportID: Int, result: Int32)
@@ -83,8 +76,6 @@ enum QuadCast2SError: Error, LocalizedError, Equatable {
             return String(localized: "HyperX QuadCast 2 S controller not found.")
         case .ambiguousController:
             return String(localized: "Connect one QuadCast 2 S at a time to control its lighting.")
-        case .interfaceNotFound(let name):
-            return String(localized: "QuadCast 2 S \(name) interface not found.")
         case .openFailed(let result):
             return String(localized: "Failed to open the QuadCast 2 S controller (IOReturn \(Hex.ioReturn(result))).")
         case .readReportFailed(let reportID, let result):
@@ -97,20 +88,6 @@ enum QuadCast2SError: Error, LocalizedError, Equatable {
             return String(localized: "Invalid QuadCast 2 S lighting frame: \(reason).")
         case .notPermitted:
             return String(localized: "macOS denied access to the QuadCast 2 S controller.")
-        }
-    }
-}
-
-enum DeviceError: Error, LocalizedError {
-    case permission(PermissionError)
-    case hid(HIDError)
-    case audio(String)
-
-    var errorDescription: String? {
-        switch self {
-        case .permission(let e): return e.errorDescription
-        case .hid(let e):        return e.errorDescription
-        case .audio(let msg):    return msg
         }
     }
 }

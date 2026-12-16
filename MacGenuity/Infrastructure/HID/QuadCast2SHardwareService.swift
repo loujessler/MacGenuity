@@ -63,27 +63,22 @@ actor QuadCast2SHardwareService: QuadCast2SService {
             errors.append(animationError)
         }
 
-        let fallbackFPS = 1_000_000
-            / Double(QuadCast2SProtocol.minimumUpdateIntervalMicroseconds)
         return QuadCast2SHardwareState(
             isConnected: true,
-            hasLightingInterface: true,
+            hasLightingInterface: cachedAttributes != nil,
             isAnimating: animationTask != nil,
-            lampCount: cachedAttributes?.lampCount ?? QuadCast2SProtocol.lampCount,
-            maximumFramesPerSecond: cachedAttributes?.maximumFramesPerSecond
-                ?? fallbackFPS,
+            lampCount: cachedAttributes?.lampCount,
+            maximumFramesPerSecond: cachedAttributes?.maximumFramesPerSecond,
             lightingMode: lastKnownLightingMode,
             errorMessage: errors.first
         )
     }
 
-    func applyStaticLighting(color: RGBColor, brightness: Int) async throws {
-        operationGeneration &+= 1
-        let operation = operationGeneration
-        await stopCurrentAnimation()
-        guard operation == operationGeneration else { throw CancellationError() }
+    private func applyStaticLighting(color: RGBColor, brightness: Int) async throws {
+        let operation = await stopForNewOperation()
+        guard operation == operationGeneration, !Task.isCancelled else { throw CancellationError() }
         let candidate = try lampArrayCandidate()
-        let attributes = (try? loadAttributes(from: candidate.device))
+        let attributes = try loadAttributes(from: candidate.device)
         let reports = QuadCast2SProtocol.staticLightingReports(
             color: color,
             brightness: brightness
@@ -95,12 +90,7 @@ actor QuadCast2SHardwareService: QuadCast2SService {
             do {
                 try writeFeatureReport(reports[1], to: candidate.device)
             } catch {
-                // Avoid leaving the controller in manual mode if the actual
-                // colour update failed after autonomous mode was disabled.
-                try? writeFeatureReport(
-                    QuadCast2SProtocol.restoreAutonomousLightingReport,
-                    to: candidate.device
-                )
+                compensateFailure(on: candidate.device)
                 throw error
             }
         }
@@ -117,7 +107,8 @@ actor QuadCast2SHardwareService: QuadCast2SService {
     func applyLightingEffect(
         _ source: QuadCast2SEffectConfiguration
     ) async throws {
-        let configuration = source.normalized()
+        let renderer = QuadCast2SEffectRenderer.Prepared(source)
+        let configuration = renderer.configuration
         if configuration.kind == .solid {
             try await applyStaticLighting(
                 color: configuration.palette[0],
@@ -126,14 +117,11 @@ actor QuadCast2SHardwareService: QuadCast2SService {
             return
         }
 
-        operationGeneration &+= 1
-        let operation = operationGeneration
-        await stopCurrentAnimation()
-        guard operation == operationGeneration else { throw CancellationError() }
+        let operation = await stopForNewOperation()
+        guard operation == operationGeneration, !Task.isCancelled else { throw CancellationError() }
         let candidate = try lampArrayCandidate()
         let layout = try loadLayout(from: candidate.device)
-        let firstFrame = QuadCast2SEffectRenderer.render(
-            configuration: configuration,
+        let firstFrame = renderer.render(
             lamps: layout.lamps,
             elapsedTime: 0
         )
@@ -159,7 +147,7 @@ actor QuadCast2SHardwareService: QuadCast2SService {
             guard let self else { return }
             await self.runAnimation(
                 device: candidate.device,
-                configuration: configuration,
+                renderer: renderer,
                 lamps: layout.lamps,
                 attributes: layout.attributes,
                 generation: generation
@@ -177,6 +165,14 @@ actor QuadCast2SHardwareService: QuadCast2SService {
         await stopCurrentAnimation()
     }
 
+    private func stopForNewOperation() async -> UInt64 {
+        operationGeneration &+= 1
+        let operation = operationGeneration
+        animationError = nil
+        await stopCurrentAnimation()
+        return operation
+    }
+
     private func stopCurrentAnimation() async {
         guard let task = animationTask else { return }
         animationGeneration &+= 1
@@ -187,10 +183,8 @@ actor QuadCast2SHardwareService: QuadCast2SService {
     }
 
     func restoreAutonomousLighting() async throws {
-        operationGeneration &+= 1
-        let operation = operationGeneration
-        await stopCurrentAnimation()
-        guard operation == operationGeneration else { throw CancellationError() }
+        let operation = await stopForNewOperation()
+        guard operation == operationGeneration, !Task.isCancelled else { throw CancellationError() }
         let candidate = try lampArrayCandidate()
         try withOpenDevice(candidate.device) {
             try writeFeatureReport(
@@ -207,13 +201,14 @@ actor QuadCast2SHardwareService: QuadCast2SService {
 
     private func runAnimation(
         device: IOHIDDevice,
-        configuration: QuadCast2SEffectConfiguration,
+        renderer: QuadCast2SEffectRenderer.Prepared,
         lamps: [QuadCast2SLamp],
         attributes: QuadCast2SLampArrayAttributes,
         generation: UInt64
     ) async {
         do {
             try Task.checkCancellation()
+            lastKnownLightingMode = nil
             try openDevice(device)
             defer { closeDevice(device) }
 
@@ -222,6 +217,7 @@ actor QuadCast2SHardwareService: QuadCast2SService {
                     Data([0x06, 0x00]),
                     to: device
                 )
+                lastKnownLightingMode = .hostEffect
                 try await Task.sleep(
                     nanoseconds: updateIntervalNanoseconds(attributes)
                 )
@@ -231,8 +227,7 @@ actor QuadCast2SHardwareService: QuadCast2SService {
                 while !Task.isCancelled, generation == animationGeneration {
                     let frameStart = DispatchTime.now().uptimeNanoseconds
                     let elapsed = Double(frameStart &- start) / 1_000_000_000
-                    let values = QuadCast2SEffectRenderer.render(
-                        configuration: configuration,
+                    let values = renderer.render(
                         lamps: lamps,
                         elapsedTime: elapsed
                     )
@@ -251,10 +246,7 @@ actor QuadCast2SHardwareService: QuadCast2SService {
                 }
             } catch {
                 if !Task.isCancelled {
-                    try? writeFeatureReport(
-                        QuadCast2SProtocol.restoreAutonomousLightingReport,
-                        to: device
-                    )
+                    compensateFailure(on: device)
                     throw error
                 }
             }
@@ -267,6 +259,19 @@ actor QuadCast2SHardwareService: QuadCast2SService {
 
         if generation == animationGeneration {
             animationTask = nil
+            if animationError != nil {
+                NotificationCenter.default.post(name: .quadCastAnimationStopped, object: self)
+            }
+        }
+    }
+
+    private func compensateFailure(on device: IOHIDDevice) {
+        do {
+            try writeFeatureReport(QuadCast2SProtocol.restoreAutonomousLightingReport, to: device)
+            lastKnownLightingMode = .autonomous
+        } catch {
+            lastKnownLightingMode = nil
+            logger.error(.lighting, "QuadCast recovery failed: \(error.localizedDescription)")
         }
     }
 
@@ -281,10 +286,7 @@ actor QuadCast2SHardwareService: QuadCast2SService {
             do {
                 try writeFrame(values, to: device, lampCount: attributes.lampCount)
             } catch {
-                try? writeFeatureReport(
-                    QuadCast2SProtocol.restoreAutonomousLightingReport,
-                    to: device
-                )
+                compensateFailure(on: device)
                 throw error
             }
         }
@@ -532,21 +534,11 @@ actor QuadCast2SHardwareService: QuadCast2SService {
         }
     }
 
-    private func waitBeforeFirstUpdate(
-        _ attributes: QuadCast2SLampArrayAttributes?
-    ) {
-        let microseconds = attributes?.minimumUpdateIntervalMicroseconds
-            ?? QuadCast2SProtocol.minimumUpdateIntervalMicroseconds
-        Thread.sleep(forTimeInterval: Double(max(1_000, microseconds)) / 1_000_000)
+    private func waitBeforeFirstUpdate(_ attributes: QuadCast2SLampArrayAttributes) {
+        Thread.sleep(forTimeInterval: Double(attributes.minimumUpdateIntervalMicroseconds) / 1_000_000)
     }
 
-    private func updateIntervalNanoseconds(
-        _ attributes: QuadCast2SLampArrayAttributes
-    ) -> UInt64 {
-        let microseconds = max(
-            UInt32(1_000),
-            attributes.minimumUpdateIntervalMicroseconds
-        )
-        return UInt64(microseconds) * 1_000
+    private func updateIntervalNanoseconds(_ attributes: QuadCast2SLampArrayAttributes) -> UInt64 {
+        UInt64(attributes.minimumUpdateIntervalMicroseconds) * 1_000
     }
 }

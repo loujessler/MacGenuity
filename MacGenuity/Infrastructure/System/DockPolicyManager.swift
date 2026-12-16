@@ -6,21 +6,9 @@
 //  icon, menu-bar-only) and `.regular` (Dock icon + Cmd-Tab) based on
 //  whether any user-facing window is open.
 //
-//  Implementation notes:
-//    • Plain `final class` instead of `@MainActor enum`. The latter
-//      crashed at launch because static @MainActor state + `@Sendable`
-//      observer closures triggered a Swift runtime check.
-//    • Callbacks are scheduled on `OperationQueue.main`, so they always
-//      arrive on the main thread — direct calls to NSApp/NSApplication
-//      from the closures are safe without any actor hop.
-//    • The initial `setActivationPolicy(.accessory)` is deferred to the
-//      next main-runloop tick. Calling it during SwiftUI App.init() is
-//      legal but happens before NSApplication is fully constructed,
-//      which has produced inconsistent behaviour on some macOS builds.
-//
-
 import AppKit
 
+@MainActor
 final class DockPolicyManager {
     static let shared = DockPolicyManager()
 
@@ -38,32 +26,13 @@ final class DockPolicyManager {
         }
 
         let center = NotificationCenter.default
-        let main = OperationQueue.main
-
-        observers.append(center.addObserver(
-            forName: NSWindow.didBecomeKeyNotification,
-            object: nil, queue: main
-        ) { [weak self] _ in
-            self?.update()
-        })
-
-        observers.append(center.addObserver(
-            forName: NSWindow.willCloseNotification,
-            object: nil, queue: main
-        ) { [weak self] _ in
-            // willCloseNotification fires *before* the window is removed
-            // from `NSApp.windows`. Re-check on the next runloop tick.
-            DispatchQueue.main.async { [weak self] in
-                self?.update()
-            }
-        })
-
-        observers.append(center.addObserver(
-            forName: NSWindow.didChangeOcclusionStateNotification,
-            object: nil, queue: main
-        ) { [weak self] _ in
-            self?.update()
-        })
+        for event in [NSWindow.didBecomeKeyNotification, NSWindow.willCloseNotification,
+                      NSWindow.didChangeOcclusionStateNotification] {
+            observers.append(center.addObserver(forName: event, object: nil, queue: .main) { [weak self] _ in
+                // Defer the actor hop until a closing window has left NSApp.windows.
+                Task { @MainActor in self?.update() }
+            })
+        }
     }
 
     /// Counts only "real" user-facing windows. The MenuBarExtra popover

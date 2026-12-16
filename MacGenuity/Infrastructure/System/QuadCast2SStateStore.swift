@@ -12,12 +12,11 @@ import Foundation
 @MainActor
 final class QuadCast2SStateStore {
     private var preferencesByKey: [String: QuadCast2SLightingPreference] = [:]
-    private let defaults: UserDefaults
-    private let storageKey = "quadCast2S.lighting.v1"
+    private let storage: DefaultsCollection
 
     init(defaults: UserDefaults = .standard) {
-        self.defaults = defaults
-        load()
+        storage = DefaultsCollection(defaults, key: "quadCast2S.lighting.v1")
+        preferencesByKey = storage.dictionary()
     }
 
     func preference(for microphone: MicrophoneInfo) -> QuadCast2SLightingPreference {
@@ -30,29 +29,14 @@ final class QuadCast2SStateStore {
     ) {
         preferencesByKey[key(for: microphone)] = QuadCast2SLightingPreference(
             mode: preference.mode,
-            configuration: preference.configuration.normalized()
+            configuration: preference.configuration
         )
-        persist()
+        storage.save(preferencesByKey)
     }
 
     private func key(for microphone: MicrophoneInfo) -> String {
         microphone.uid.isEmpty
             ? microphone.displayName.lowercased()
             : microphone.uid
-    }
-
-    private func load() {
-        guard let data = defaults.data(forKey: storageKey),
-              let decoded = try? JSONDecoder().decode(
-                [String: QuadCast2SLightingPreference].self,
-                from: data
-              )
-        else { return }
-        preferencesByKey = decoded
-    }
-
-    private func persist() {
-        guard let data = try? JSONEncoder().encode(preferencesByKey) else { return }
-        defaults.set(data, forKey: storageKey)
     }
 }

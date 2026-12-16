@@ -4,7 +4,43 @@ import Foundation
 enum RegressionTests {
     @MainActor
     static func main() async throws {
+        let polygon = "0x" + String(repeating: "a", count: 40)
+        let tron = "T" + String(repeating: "A", count: 33)
+        precondition(DonationNetwork.polygon.explorer(for: polygon)?.host == "polygonscan.com")
+        precondition(DonationNetwork.tron.explorer(for: tron)?.host == "tronscan.org")
+        precondition(DonationNetwork.polygon.explorer(for: tron) == nil)
+        precondition(DonationNetwork.tron.explorer(for: tron + "?amount=2") == nil)
+        typealias Channel = CoreAudioMicrophoneService.VolumeChannel
+        let channel = Channel.select { address in
+            Channel(address: address, percent: address.mElement == 0 ? 70 : 20, writable: address.mElement == 1)
+        }
+        precondition(channel?.address.mElement == 1 && channel?.percent == 20 && channel?.writable == true)
+        precondition(Channel.select { _ in nil } == nil)
+        let fallback = Channel.select { Channel(address: $0, percent: 70, writable: false) }
+        precondition(fallback?.address.mElement == 0 && fallback?.writable == false)
+        for rate in [Double.nan, .infinity, -.infinity, -.greatestFiniteMagnitude, .greatestFiniteMagnitude, 0, -1] {
+            precondition(MicrophoneInfo.hertz(rate) == nil)
+        }
+        precondition(MicrophoneInfo.hertz(44100.8) == 44100 && MicrophoneInfo.hertz(nil) == nil)
+        let home = FileManager.default.homeDirectoryForCurrentUser.path
+        let line = FileLogger.redact(home + "/logs 03F0:028E:serial:TestPrivate123")
+        precondition(!line.contains(home) && !line.contains("TestPrivate123"))
         let profile: DeviceProfile = PulsefireHasteProfile()
+        var editor = DPIEditorState()
+        var readback = DeviceDPIState.default
+        readback.activeProfile = 3
+        editor.receive(readback)
+        precondition(editor.draft == readback && !editor.hasChanges)
+        editor.draft.levels[4].enabled = true
+        editor.draft.activeProfile = 5
+        readback.activeProfile = 4
+        editor.receive(readback)
+        precondition(editor.draft.activeProfile == 5 && editor.hasChanges && !readback.isEnabled(5))
+        editor.receive(editor.draft)
+        precondition(!editor.hasChanges && editor.draft.isEnabled(5))
+        editor.draft.levels[4].dpi = 8000
+        editor = DPIEditorState(confirmed: readback)
+        precondition(editor.draft == readback && !editor.hasChanges)
         let levels = DeviceDPIState.default.levels
         let packets = profile.dpiBatchPackets(levels: levels, activeProfile: 2)
         precondition(packets.filter { $0.bytes[1] == 1 }.count == 1,
@@ -13,6 +49,14 @@ enum RegressionTests {
                      "Disabled DPI levels must remain disabled")
         precondition(packets.last?.bytes.prefix(5) == Data([0xD3, 0, 0, 1, 1]),
                      "PF002 selects the second DPI level with wire index one")
+        let generic = DefaultHyperXProfile()
+        let genericBatch = generic.dpiBatchPackets(levels: levels, activeProfile: 2)
+        precondition(genericBatch.count == 10 && genericBatch[0].bytes[4] == 0x0F)
+        precondition(genericBatch.last?.bytes.prefix(5) == Data([0xD3, 0, 0, 1, 2]))
+        let single = generic.dpiPackets(profile: 2, dpi: 800, dpiColor: PresetColor.yellow.rgb)
+        precondition(single.count == 4 && single[0].bytes[4] == 0x1F)
+        precondition(single[1].bytes == genericBatch[3].bytes && single[2].bytes == genericBatch[4].bytes)
+        precondition(single[3].bytes == genericBatch[9].bytes)
         let fifth = profile.dpiPackets(profile: 5, dpi: 6400, dpiColor: PresetColor.white.rgb)
         precondition(fifth.first { $0.bytes[1] == 2 }?.bytes[2] == 4,
                      "The fifth DPI slot must not overwrite slot four")
@@ -54,7 +98,24 @@ enum RegressionTests {
         precondition(readDPI.activeProfile == 3 && readDPI.levels[2].dpi == 2400)
         dpiReport[4] = 5
         precondition((try? PulsefireHasteProfile.parseDPI(dpiReport)) == nil)
+        precondition(HIDTransport.inputCapacity(declared: Int.max) == 4096)
+        precondition(HIDTransport.inputCapacity(declared: Int.min) == 65)
+        precondition(HIDTransport.inputCapacity(declared: 128) == 129)
         testInputReports()
+        let start = DispatchTime.now()
+        let budget = HIDReadBudget(start: start)
+        let initial = try budget.timeout(now: start)
+        let last = try budget.timeout(now: start + .milliseconds(5900))
+        precondition(initial == 1500 && last == 100)
+        precondition((try? budget.timeout(now: start + .seconds(6))) == nil)
+        let cancelled = Task {
+            withUnsafeCurrentTask { $0?.cancel() }
+            do { _ = try budget.timeout(); return false }
+            catch is CancellationError { return true }
+            catch { return false }
+        }
+        let cancelledCleanly = await cancelled.value
+        precondition(cancelledCleanly)
 
         let identifier = Data([2, 2, 1, 2, 3, 4, 1, 0])
         let identifierReport = Data([0x57, 0x13, 0x01, 8]) + identifier + Data(count: 52)
@@ -94,6 +155,7 @@ enum RegressionTests {
             maxInput: 64, maxOutput: 64, maxFeature: 64, registryEntryID: 1)
         precondition(profile.match(haste) > DefaultHyperXProfile().match(haste),
                      "The specific Haste profile must win over the generic driver")
+        try testRecovery(haste)
         let registry = ProfileRegistry.shared
         precondition(registry.supportsMouseControls(haste))
         precondition(!registry.supportsMouseControls(soloCast) && !registry.supportsMouseControls(unrelated))

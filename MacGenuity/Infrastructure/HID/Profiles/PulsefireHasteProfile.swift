@@ -13,7 +13,7 @@ final class PulsefireHasteProfile: DeviceProfile {
 
     func match(_ fp: DeviceFingerprint) -> Double {
         guard fp.isPulsefireHasteWireless, fp.usagePage == 0xFF00, fp.usage == 1,
-              fp.maxOutput >= 64, fp.maxInput >= 64 else { return 0 }
+              fp.maxOutput >= PacketUtils.packetSize, fp.maxInput >= PacketUtils.packetSize else { return 0 }
         return 1
     }
 

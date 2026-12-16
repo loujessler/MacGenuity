@@ -22,7 +22,6 @@ struct HIDDeviceCandidate {
 
 enum HIDDeviceFinder {
     static let hyperxVendorIDs: Set<Int> = [0x0951, 0x03F0]
-    static let packetSize = 64
 
     /// Returns every HyperX-shaped HID interface, sorted by a heuristic
     /// score. The caller (typically `ProfileRegistry`) makes the final

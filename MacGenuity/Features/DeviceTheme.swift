@@ -85,3 +85,10 @@ struct DeviceHeading<Trailing: View>: View {
         .devicePanel()
     }
 }
+
+extension RGBColor {
+    var swiftUIColor: Color {
+        let rgb = clamped()
+        return Color(.sRGB, red: Double(rgb.red) / 255, green: Double(rgb.green) / 255, blue: Double(rgb.blue) / 255)
+    }
+}

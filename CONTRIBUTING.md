@@ -25,10 +25,11 @@ open build/MacGenuity.app
 
 Requires Xcode Command Line Tools only (`xcode-select --install`). No `Package.swift`, no Xcode project — every Swift file under `MacGenuity/` gets compiled by `build.sh`.
 
-If you've already granted Input Monitoring once and want a fresh prompt:
+To request Input Monitoring again, use **Reset Access & Relaunch** in the permission window. It resets the Input Monitoring entry for this bundle identifier, which can affect other copies using the same identifier. For a local build, the equivalent command reads the identifier from the built app.
 
 ```bash
-tccutil reset ListenEvent com.local.macgenuity
+bundle_id="$(/usr/libexec/PlistBuddy -c 'Print CFBundleIdentifier' build/MacGenuity.app/Contents/Info.plist)" &&
+    test -n "$bundle_id" && tccutil reset ListenEvent "$bundle_id"
 ```
 
 For development without re-granting on every rebuild, see the **TCC and code signing** section in `README.md` (create a self-signed `MacGenuity Dev` cert in Keychain Access — `build.sh` picks it up automatically).
@@ -56,10 +57,10 @@ For development without re-granting on every rebuild, see the **TCC and code sig
 
 ## Adding a device profile (5-line summary)
 
-1. Copy `Infrastructure/HID/Profiles/DefaultHyperXProfile.swift` to `MyDeviceProfile.swift`.
+1. Copy `MacGenuity/Infrastructure/HID/Profiles/DefaultHyperXProfile.swift` to `MyDeviceProfile.swift` in the same directory. Keep only capabilities verified for your device.
 2. Adjust packet bytes for your device.
-3. Tighten `match(_:)` so it returns > 0.7 for *your* device only.
-4. Add `register(MyDeviceProfile())` in `ProfileRegistry.init()`.
+3. Return a score above 0.95 only for a verified model and control interface.
+4. Add `MyDeviceProfile()` in `ProfileRegistry.profiles`.
 5. Open a PR.
 
 The full guide: [MacGenuity/Infrastructure/HID/Profiles/PROFILES.md](MacGenuity/Infrastructure/HID/Profiles/PROFILES.md).

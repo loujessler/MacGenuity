@@ -4,7 +4,6 @@ struct DonationConfig: Decodable {
     let usdt_trc20: String
     let usdt_polygon: String
     let btc: String
-//     let donation_page: String?
 
     /// Inert placeholder shown when `donations.json` is missing or
     /// malformed. The About pane handles empty strings gracefully —
@@ -12,25 +11,24 @@ struct DonationConfig: Decodable {
     static let empty = DonationConfig(usdt_trc20: "", usdt_polygon: "", btc: "")
 }
 
-final class DonationService {
-    static let shared = DonationService()
+enum DonationNetwork {
+    case polygon, tron, bitcoin
 
-    private(set) var config: DonationConfig
-
-    private init() {
-        guard let url = Bundle.main.url(forResource: "donations", withExtension: "json"),
-              let data = try? Data(contentsOf: url)
-        else {
-            FileLogger.shared.warning(.app, "donations.json not found in bundle — using empty donation config")
-            self.config = .empty
-            return
+    func explorer(for address: String) -> URL? {
+        let base: String
+        let pattern: String
+        switch self {
+        case .polygon:
+            base = "https://polygonscan.com/address/"
+            pattern = #"^0x[0-9A-Fa-f]{40}\z"#
+        case .tron:
+            base = "https://tronscan.org/#/address/"
+            pattern = #"^T[1-9A-HJ-NP-Za-km-z]{33}\z"#
+        case .bitcoin:
+            base = "https://www.blockchain.com/btc/address/"
+            pattern = #"^(bc1|[13])[a-zA-Z0-9]{20,87}\z"#
         }
-        do {
-            self.config = try JSONDecoder().decode(DonationConfig.self, from: data)
-        } catch {
-            FileLogger.shared.warning(.app,
-                "donations.json failed to decode (\(error.localizedDescription)) — using empty donation config")
-            self.config = .empty
-        }
+        guard address.range(of: pattern, options: .regularExpression) != nil else { return nil }
+        return URL(string: base + address)
     }
 }
