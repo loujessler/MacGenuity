@@ -21,8 +21,9 @@
 
 ## Funktionen
 
-- **Akkustand ablesen.** Der Ring in der Menüleiste zeigt Ladestand und Ladestatus. In den Einstellungen kannst du eine Warnung bei niedrigem Akkustand aktivieren und den Verlauf der letzten zehn Stunden ansehen.
+- **Akkustand ablesen.** Der Ring in der Menüleiste zeigt Ladestand und Ladestatus. In den Einstellungen kannst du eine Warnung bei niedrigem Akkustand aktivieren und den Verlauf der letzten zehn Stunden ansehen. Im Ruhezustand bleibt der letzte Messwert bis zu zwei Stunden in der Menüleiste sichtbar.
 - **Maus einstellen.** Bei der ursprünglichen Pulsefire Haste Wireless zeigt das Menü die aktive DPI-Stufe und die Mausradbeleuchtung. In den Einstellungen kannst du fünf DPI-Stufen bearbeiten, Beleuchtungsvoreinstellungen speichern und unterstützte Tasten neu belegen.
+- **Scrollen anpassen.** Unter **Einstellungen → Allgemein → Mausrad** kannst du sanftes Scrollen und die umgekehrte Scrollrichtung unabhängig voneinander aktivieren. Die Integration von [SmoothWheel](https://github.com/AntonMazur/SmoothWheel) benötigt Zugriff auf die Bedienungshilfen. Sie gilt für alle herkömmlichen Mausräder und lässt Trackpad-Gesten unverändert.
 - **Mikrofon steuern.** Prüfe, ob das Mikrofon stummgeschaltet oder als Standardeingang ausgewählt ist. Je nach Modell kannst du den Eingangspegel regeln und bei kompatiblen SoloCast-Geräten die Hardware-Stummschaltung bedienen. Beim QuadCast 2 S lässt sich jede LED einzeln einstellen. Wähle eine LED mit den Pfeiltasten aus und färbe sie mit der Leertaste.
 
 ## Installation

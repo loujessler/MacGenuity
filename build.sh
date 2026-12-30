@@ -65,6 +65,8 @@ install -m 0644 "${SRC_DIR}/Resources/Info.plist" "${APP_BUNDLE}/Contents/Info.p
 cp -R "${SRC_DIR}"/Resources/*.lproj "${APP_BUNDLE}/Contents/Resources/"
 cp "${SRC_DIR}/Resources/donations.json" "${APP_BUNDLE}/Contents/Resources/donations.json"
 
+cp "${SRC_DIR}/Resources/SmoothWheel-LICENSE.txt" "${APP_BUNDLE}/Contents/Resources/"
+
 # Optional menu-bar icon. The app loads MenuBarIcon.pdf or
 # MenuBarIcon.png from the bundle if present, otherwise falls back to a
 # programmatically-drawn glyph. Both filenames are accepted so the user

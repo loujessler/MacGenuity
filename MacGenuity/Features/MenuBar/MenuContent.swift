@@ -104,10 +104,17 @@ struct MenuContent: View {
 
             if viewModel.mouseAsleep {
                 Divider()
-                Label("Mouse asleep · move it to wake", systemImage: "moon")
-                    .font(.callout)
-                    .foregroundStyle(DeviceTheme.caption)
-                    .padding(12)
+                VStack(alignment: .leading, spacing: 4) {
+                    Label("Mouse asleep · move it to wake", systemImage: "moon")
+                    if let battery = viewModel.sleepingBattery {
+                        LabeledContent("Last battery reading") {
+                            Text("\(battery.percent)%").monospacedDigit()
+                        }
+                    }
+                }
+                .font(.callout)
+                .foregroundStyle(DeviceTheme.caption)
+                .padding(12)
             } else if showsMetrics {
                 Divider()
                 metrics(capabilities)

@@ -4,6 +4,11 @@ All notable changes to MacGenuity are documented in this file.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.2.0] — 2026-12-31
+
+- Keep the last known mouse battery percentage in the menu bar for up to two hours after the last reading while the mouse sleeps.
+- Add independent smooth scrolling and reverse direction controls for mouse wheels in Settings → General, powered by [SmoothWheel](https://github.com/AntonMazur/SmoothWheel). Both are opt-in and leave trackpad gestures unchanged.
+
 ## [1.1.6] — 2026-12-16
 
 - Recover readable settings from partially damaged collections and preserve the original data before saving changes.

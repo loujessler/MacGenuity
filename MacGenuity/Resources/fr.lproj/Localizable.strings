@@ -38,9 +38,11 @@
 "Advanced" = "Options avancées";
 "All" = "Tous";
 "Allow Input Monitoring" = "Autoriser la surveillance de l’entrée";
+"Allow MacGenuity in Privacy & Security → Accessibility to change scrolling." = "Pour modifier le défilement, autorisez MacGenuity dans Confidentialité et sécurité → Accessibilité.";
 "Already enabled?" = "Déjà activé ?";
 "App" = "App";
 "Application" = "Application";
+"Applies to all mouse wheels. Trackpad gestures stay unchanged." = "S’applique à toutes les molettes de souris. Les gestes du trackpad restent inchangés.";
 "Apply" = "Appliquer";
 "Apply frame" = "Appliquer l’image";
 "Apply lighting" = "Appliquer l’éclairage";
@@ -107,6 +109,7 @@
 "Couldn’t relaunch MacGenuity" = "Impossible de relancer MacGenuity";
 "Couldn’t restore lighting: %@" = "Impossible de rétablir l’éclairage : %@";
 "Couldn’t select DPI level: %@" = "Impossible de sélectionner le niveau DPI : %@";
+"Couldn’t start mouse scrolling. Try again or relaunch MacGenuity." = "Impossible d’activer le défilement. Réessayez ou relancez MacGenuity.";
 "Cross-fade" = "Fondu enchaîné";
 "Custom canvas" = "Motif personnalisé";
 "Cyan" = "Cyan";
@@ -238,6 +241,8 @@
 "Middle click" = "Clic central";
 "More" = "Plus";
 "More actions" = "Autres actions";
+"Mouse asleep · last battery reading: %lld%%" = "Souris en veille · dernière mesure de la batterie %lld %%";
+"Mouse wheel" = "Molette de la souris";
 "Mouse" = "Souris";
 "Mouse asleep · move it to wake" = "Souris en veille · bougez-la pour la réveiller";
 "Mouse disconnected. Reconnect the receiver and try again." = "Souris déconnectée. Rebranchez le récepteur et réessayez.";
@@ -313,6 +318,7 @@
 "Response (%lld bytes)" = "Réponse (%lld octets)";
 "Restore defaults" = "Rétablir les valeurs par défaut";
 "Restore factory default for this button" = "Rétablir l’action d’usine de ce bouton";
+"Reverse scroll direction" = "Inverser le sens du défilement";
 "Reverse" = "Inverse";
 "Right click" = "Clic droit";
 "Sample rate" = "Fréquence d’échantillonnage";
@@ -328,6 +334,7 @@
 "Show percentage in the menu bar" = "Afficher le pourcentage dans la barre des menus";
 "Side back" = "Bouton latéral arrière";
 "Side forward" = "Bouton latéral avant";
+"Smooth scrolling" = "Défilement fluide";
 "Softness" = "Douceur";
 "Software updates" = "Mises à jour du logiciel";
 "Solid" = "Couleur unie";
@@ -352,6 +359,7 @@
 "Transition" = "Transition";
 "Travelling colour and brightness bands" = "Bandes mobiles de couleur et de luminosité";
 "Trigger fade" = "Fondu au clic";
+"Try again" = "Réessayer";
 "UID" = "UID";
 "USB cable" = "Câble USB";
 "USB port %@" = "Port USB %@";

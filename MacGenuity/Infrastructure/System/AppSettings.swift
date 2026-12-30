@@ -44,6 +44,14 @@ final class AppSettings: ObservableObject {
         }
     }
 
+    @Published var smoothScrolling: Bool {
+        didSet { defaults.set(smoothScrolling, forKey: Keys.smoothScrolling) }
+    }
+
+    @Published var reverseScrolling: Bool {
+        didSet { defaults.set(reverseScrolling, forKey: Keys.reverseScrolling) }
+    }
+
     @Published var showBatteryPercent: Bool {
         didSet { defaults.set(showBatteryPercent, forKey: Keys.showBatteryPercent) }
     }
@@ -78,6 +86,8 @@ final class AppSettings: ObservableObject {
         }
         language = languageAtLaunch
         theme = defaults.string(forKey: Keys.theme).flatMap(AppTheme.init(rawValue:)) ?? .system
+        smoothScrolling = defaults.bool(forKey: Keys.smoothScrolling)
+        reverseScrolling = defaults.bool(forKey: Keys.reverseScrolling)
         self.showBatteryPercent       = defaults.object(forKey: Keys.showBatteryPercent) as? Bool ?? true
         self.refreshInterval          = defaults.object(forKey: Keys.refreshInterval) as? TimeInterval ?? 60
         self.lowBatteryWarningEnabled = defaults.object(forKey: Keys.lowBatteryWarningEnabled) as? Bool ?? true
@@ -110,6 +120,8 @@ final class AppSettings: ObservableObject {
     private enum Keys {
         static let appleLanguages = "AppleLanguages"
         static let theme = "theme"
+        static let smoothScrolling = "smoothScrolling"
+        static let reverseScrolling = "reverseScrolling"
         static let showBatteryPercent = "showBatteryPercent"
         static let refreshInterval = "refreshInterval"
         static let lowBatteryWarningEnabled = "lowBatteryWarningEnabled"

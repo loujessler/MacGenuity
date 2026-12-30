@@ -34,6 +34,11 @@ final class RelaunchFixture: NSObject, NSApplicationDelegate {
             precondition(NSApp.appearance?.name == .aqua)
             settings.theme = .system
             precondition(AppSettings().theme == .system && NSApp.appearance == nil)
+            precondition(settings.smoothScrolling && !settings.reverseScrolling)
+            settings.reverseScrolling = true
+            settings.smoothScrolling = false
+            let reloaded = AppSettings()
+            precondition(!reloaded.smoothScrolling && reloaded.reverseScrolling)
             precondition(settings.language == "de")
             precondition(String(localized: "Language") == "Sprache")
             settings.language = nil
@@ -46,6 +51,8 @@ final class RelaunchFixture: NSObject, NSApplicationDelegate {
             settings.theme = .dark
             precondition(NSApp.appearance?.name == .darkAqua)
             precondition(settings.language == nil)
+            precondition(!settings.smoothScrolling && !settings.reverseScrolling)
+            settings.smoothScrolling = true
             settings.language = "de"
             try! String(pid).write(to: marker, atomically: true, encoding: .utf8)
             AppRelauncher.relaunch(resetInputMonitoring: FileManager.default.fileExists(

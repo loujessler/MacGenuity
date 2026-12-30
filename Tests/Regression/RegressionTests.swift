@@ -1,9 +1,11 @@
+import CoreGraphics
 import Foundation
 
 @main
 enum RegressionTests {
     @MainActor
     static func main() async throws {
+        checkWheelScrolling()
         let polygon = "0x" + String(repeating: "a", count: 40)
         let tron = "T" + String(repeating: "A", count: 33)
         precondition(DonationNetwork.polygon.explorer(for: polygon)?.host == "polygonscan.com")
@@ -297,5 +299,75 @@ enum RegressionTests {
             precondition(capture.waitForMatch(until: Date()) == Data([0x51, 2, 41, 0]))
             capture.endWaiting()
         }
+    }
+}
+
+private extension RegressionTests {
+    @MainActor static func checkWheelScrolling() {
+        func wheel(_ y: Int32 = 3, _ x: Int32 = 0) -> CGEvent {
+            let event = CGEvent(scrollWheelEvent2Source: nil, units: .line, wheelCount: 2,
+                                wheel1: y, wheel2: x, wheel3: 0)!
+            event.flags = []
+            return event
+        }
+        var now = 1.0
+        var output: [CGEvent] = []
+        let engine = WheelScrollEngine(uptime: { now }, post: { output.append($0) })
+        func advance(_ count: Int) {
+            for _ in 0..<count {
+                now += 1.0 / 120
+                engine.tick()
+            }
+        }
+
+        let native = wheel(3, -2)
+        let fields: [CGEventField] = [.scrollWheelEventDeltaAxis1, .scrollWheelEventPointDeltaAxis1,
+            .scrollWheelEventFixedPtDeltaAxis1, .scrollWheelEventDeltaAxis2, .scrollWheelEventPointDeltaAxis2,
+            .scrollWheelEventFixedPtDeltaAxis2]
+        let original = fields.map { native.getDoubleValueField($0) }
+        precondition(engine.handle(.scrollWheel, native))
+        precondition(fields.map { native.getDoubleValueField($0) } == original)
+        engine.configure(smooth: false, reverse: true)
+        precondition(engine.handle(.scrollWheel, native))
+        precondition(fields.map { native.getDoubleValueField($0) } == original.map { -$0 })
+        precondition(native.getIntegerValueField(.scrollWheelEventIsContinuous) == 0 && output.isEmpty)
+
+        for reversed in [false, true] {
+            engine.configure(smooth: true, reverse: reversed)
+            let event = wheel()
+            let distance = event.getIntegerValueField(.scrollWheelEventPointDeltaAxis1)
+            precondition(!engine.handle(.scrollWheel, event))
+            advance(100)
+            let deltas = output.map { $0.getIntegerValueField(.scrollWheelEventPointDeltaAxis1) }
+            precondition(deltas.count > 1 && deltas.reduce(0, +) == (reversed ? -distance : distance))
+            precondition(output.allSatisfy { $0.getIntegerValueField(.scrollWheelEventIsContinuous) == 1 })
+            precondition(engine.handle(.scrollWheel, output[0]), "Synthetic frames must pass through")
+            output.removeAll()
+        }
+        for smooth in [false, true] {
+            engine.configure(smooth: smooth, reverse: true)
+            for field in [CGEventField.scrollWheelEventIsContinuous, .scrollWheelEventScrollPhase, .scrollWheelEventMomentumPhase] {
+                let event = wheel()
+                event.setIntegerValueField(field, value: 1)
+                precondition(engine.handle(.scrollWheel, event) && event.getIntegerValueField(.scrollWheelEventDeltaAxis1) == 3)
+            }
+            for flag in [CGEventFlags.maskControl, .maskCommand, .maskAlternate] {
+                let event = wheel()
+                event.flags = flag
+                precondition(engine.handle(.scrollWheel, event) && event.getIntegerValueField(.scrollWheelEventDeltaAxis1) == 3)
+            }
+        }
+        engine.configure(smooth: true, reverse: false)
+        precondition(!engine.handle(.scrollWheel, wheel()))
+        advance(3)
+        output.removeAll()
+        precondition(!engine.handle(.scrollWheel, wheel(-3)))
+        advance(5)
+        precondition(!output.isEmpty && output.allSatisfy { $0.getIntegerValueField(.scrollWheelEventPointDeltaAxis1) < 0 })
+        engine.configure(smooth: false, reverse: false)
+        output.removeAll()
+        advance(60)
+        precondition(output.isEmpty, "Disabling scrolling must cancel the glide")
+        print("Mouse wheel smoothing, reversal, cancellation and trackpad bypass tests passed")
     }
 }

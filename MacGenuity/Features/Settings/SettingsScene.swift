@@ -123,6 +123,7 @@ private struct SettingsPages: NSViewControllerRepresentable {
 // MARK: - General
 
 private struct GeneralPane: View {
+    @ObservedObject private var scrolling = MouseScrolling.shared
     @EnvironmentObject private var updater: AppUpdater
     @ObservedObject var settings: AppSettings
 
@@ -175,6 +176,36 @@ private struct GeneralPane: View {
                 }
                 .tint(.primary)
                 .disabled(!settings.lowBatteryWarningEnabled)
+            }
+
+            Section {
+                Toggle("Smooth scrolling", isOn: $settings.smoothScrolling)
+                Toggle("Reverse scroll direction", isOn: $settings.reverseScrolling)
+                if let issue = scrolling.issue {
+                    VStack(alignment: .leading, spacing: 8) {
+                        if issue == .needsAccessibility {
+                            Text("Allow MacGenuity in Privacy & Security → Accessibility to change scrolling.")
+                            Button("Open System Settings…", action: scrolling.openAccessibility)
+                                .secondarySettingsButton()
+                        } else {
+                            Text("Couldn’t start mouse scrolling. Try again or relaunch MacGenuity.")
+                            Button("Try again", action: scrolling.refresh)
+                                .secondarySettingsButton()
+                        }
+                    }
+                    .font(.callout)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .task {
+                        while !Task.isCancelled && scrolling.issue == .needsAccessibility {
+                            do { try await Task.sleep(for: .seconds(2)) } catch { return }
+                            scrolling.refresh()
+                        }
+                    }
+                }
+            } header: {
+                Text("Mouse wheel")
+            } footer: {
+                Text("Applies to all mouse wheels. Trackpad gestures stay unchanged.")
             }
 
             Section("Software updates") {

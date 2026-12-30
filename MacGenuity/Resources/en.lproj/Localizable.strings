@@ -38,9 +38,11 @@
 "Advanced" = "Advanced";
 "All" = "All";
 "Allow Input Monitoring" = "Allow Input Monitoring";
+"Allow MacGenuity in Privacy & Security → Accessibility to change scrolling." = "Allow MacGenuity in Privacy & Security → Accessibility to change scrolling.";
 "Already enabled?" = "Already enabled?";
 "App" = "App";
 "Application" = "Application";
+"Applies to all mouse wheels. Trackpad gestures stay unchanged." = "Applies to all mouse wheels. Trackpad gestures stay unchanged.";
 "Apply" = "Apply";
 "Apply frame" = "Apply frame";
 "Apply lighting" = "Apply lighting";
@@ -107,6 +109,7 @@
 "Couldn’t relaunch MacGenuity" = "Couldn’t relaunch MacGenuity";
 "Couldn’t restore lighting: %@" = "Couldn’t restore lighting: %@";
 "Couldn’t select DPI level: %@" = "Couldn’t select DPI level: %@";
+"Couldn’t start mouse scrolling. Try again or relaunch MacGenuity." = "Couldn’t start mouse scrolling. Try again or relaunch MacGenuity.";
 "Cross-fade" = "Cross-fade";
 "Custom canvas" = "Custom canvas";
 "Cyan" = "Cyan";
@@ -238,6 +241,8 @@
 "Middle click" = "Middle click";
 "More" = "More";
 "More actions" = "More actions";
+"Mouse asleep · last battery reading: %lld%%" = "Mouse asleep · last battery reading: %lld%%";
+"Mouse wheel" = "Mouse wheel";
 "Mouse" = "Mouse";
 "Mouse asleep · move it to wake" = "Mouse asleep · move it to wake";
 "Mouse disconnected. Reconnect the receiver and try again." = "Mouse disconnected. Reconnect the receiver and try again.";
@@ -313,6 +318,7 @@
 "Response (%lld bytes)" = "Response (%lld bytes)";
 "Restore defaults" = "Restore defaults";
 "Restore factory default for this button" = "Restore factory default for this button";
+"Reverse scroll direction" = "Reverse scroll direction";
 "Reverse" = "Reverse";
 "Right click" = "Right click";
 "Sample rate" = "Sample rate";
@@ -328,6 +334,7 @@
 "Show percentage in the menu bar" = "Show percentage in the menu bar";
 "Side back" = "Side back";
 "Side forward" = "Side forward";
+"Smooth scrolling" = "Smooth scrolling";
 "Softness" = "Softness";
 "Software updates" = "Software updates";
 "Solid" = "Solid";
@@ -352,6 +359,7 @@
 "Transition" = "Transition";
 "Travelling colour and brightness bands" = "Travelling colour and brightness bands";
 "Trigger fade" = "Trigger fade";
+"Try again" = "Try again";
 "UID" = "UID";
 "USB cable" = "USB cable";
 "USB port %@" = "USB port %@";

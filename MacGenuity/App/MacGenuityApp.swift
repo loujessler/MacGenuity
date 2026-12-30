@@ -37,6 +37,7 @@ struct MacGenuityApp: App {
         let viewModel = DeviceViewModel(presetStore: presetStore)
         _updater = StateObject(wrappedValue: AppUpdater())
         viewModel.attach(settings: settings)
+        MouseScrolling.shared.observe(settings)
         viewModel.showInputMonitoringHelp = { [weak viewModel] in
             if let viewModel { InputMonitoringHelp.show(for: viewModel) }
         }

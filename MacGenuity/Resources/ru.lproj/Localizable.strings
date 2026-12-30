@@ -38,9 +38,11 @@
 "Advanced" = "Дополнительно";
 "All" = "Все";
 "Allow Input Monitoring" = "Разрешите мониторинг ввода";
+"Allow MacGenuity in Privacy & Security → Accessibility to change scrolling." = "Чтобы изменить прокрутку, разрешите MacGenuity доступ в разделе «Конфиденциальность и безопасность → Универсальный доступ».";
 "Already enabled?" = "Уже разрешено?";
 "App" = "Приложение";
 "Application" = "Приложение";
+"Applies to all mouse wheels. Trackpad gestures stay unchanged." = "Для всех мышей с колесом. Жесты трекпада сохранятся.";
 "Apply" = "Применить";
 "Apply frame" = "Применить кадр";
 "Apply lighting" = "Применить подсветку";
@@ -107,6 +109,7 @@
 "Couldn’t relaunch MacGenuity" = "Не удалось перезапустить MacGenuity";
 "Couldn’t restore lighting: %@" = "Не удалось восстановить подсветку: %@";
 "Couldn’t select DPI level: %@" = "Не удалось выбрать уровень DPI: %@";
+"Couldn’t start mouse scrolling. Try again or relaunch MacGenuity." = "Не удалось настроить прокрутку. Повторите попытку или перезапустите MacGenuity.";
 "Cross-fade" = "Плавный переход";
 "Custom canvas" = "Свой рисунок";
 "Cyan" = "Голубой";
@@ -238,6 +241,8 @@
 "Middle click" = "Средний клик";
 "More" = "Ещё";
 "More actions" = "Другие действия";
+"Mouse asleep · last battery reading: %lld%%" = "Мышь спит · последний заряд %lld %%";
+"Mouse wheel" = "Колесо мыши";
 "Mouse" = "Мышь";
 "Mouse asleep · move it to wake" = "Мышь спит · подвигайте её";
 "Mouse disconnected. Reconnect the receiver and try again." = "Мышь отключена. Переподключите приёмник и повторите попытку.";
@@ -313,6 +318,7 @@
 "Response (%lld bytes)" = "Ответ (%lld байт)";
 "Restore defaults" = "По умолчанию";
 "Restore factory default for this button" = "Восстановить заводское назначение кнопки";
+"Reverse scroll direction" = "Обратить направление прокрутки";
 "Reverse" = "В обратную сторону";
 "Right click" = "Правый клик";
 "Sample rate" = "Частота дискретизации";
@@ -328,6 +334,7 @@
 "Show percentage in the menu bar" = "Показывать проценты в строке меню";
 "Side back" = "Боковая задняя";
 "Side forward" = "Боковая передняя";
+"Smooth scrolling" = "Плавная прокрутка";
 "Softness" = "Мягкость";
 "Software updates" = "Обновления программы";
 "Solid" = "Однотонный";
@@ -352,6 +359,7 @@
 "Transition" = "Переход";
 "Travelling colour and brightness bands" = "Движущиеся полосы разного цвета и яркости";
 "Trigger fade" = "Затухание при клике";
+"Try again" = "Повторить";
 "UID" = "UID";
 "USB cable" = "USB-кабель";
 "USB port %@" = "Порт USB %@";

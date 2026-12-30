@@ -253,6 +253,7 @@ enum ViewModelTests {
         let suite = "MacGenuity.Tests.\(UUID().uuidString)"
         let defaults = UserDefaults(suiteName: suite)!
         defer { defaults.removePersistentDomain(forName: suite) }
+        try await checkSleepingBattery(fingerprint)
         try await checkMouseIdentity(fingerprint)
         let service = FakeDeviceService(fingerprint: fingerprint)
         let audio = FakeAudioService()
@@ -672,6 +673,54 @@ enum ViewModelTests {
 }
 
 private extension ViewModelTests {
+    static func checkSleepingBattery(_ mouse: DeviceFingerprint) async throws {
+        let suite = "SleepingMouse.\(UUID())"
+        let db = UserDefaults(suiteName: suite)!
+        defer { db.removePersistentDomain(forName: suite) }
+        let hid = FakeDeviceService(fingerprint: mouse)
+        let history = BatteryHistory(defaults: db, logger: SilentLogger())
+        let vm = DeviceViewModel(deviceService: hid, audioService: FakeAudioService(),
+            quadCast2SService: FakeQuadCastService(), history: history, sleepingBatteryLifetime: 0.4,
+            presetStore: PresetStore(defaults: db), deviceStates: DeviceStateStore(defaults: db),
+            quadCast2SStates: QuadCast2SStateStore(defaults: db), logger: SilentLogger())
+        hid.battery = BatteryState(percent: 64, isCharging: true)
+        await vm.refresh()
+        let samples = history.samples
+        precondition(vm.menuBarBattery == hid.battery)
+        hid.battery = nil
+        hid.snapshotError = .mouseAsleep
+        for _ in 0..<3 {
+            await vm.refresh()
+            precondition(vm.mouseAsleep && vm.battery == nil && vm.lastUpdate == nil)
+            precondition(vm.menuBarBattery == BatteryState(percent: 64, isCharging: false))
+            precondition(history.samples == samples)
+        }
+        try await waitUntil { vm.menuBarBattery == nil }
+        await vm.refresh()
+        precondition(vm.menuBarBattery == nil, "Sleeping polls must not revive expired data")
+        hid.snapshotError = nil
+        hid.battery = BatteryState(percent: 46, isCharging: false)
+        await vm.refresh()
+        precondition(vm.menuBarBattery == hid.battery)
+        hid.battery = nil
+        hid.snapshotError = .mouseAsleep
+        await vm.refresh()
+        precondition(vm.menuBarBattery?.percent == 46)
+        hid.snapshotError = nil
+        hid.battery = BatteryState(percent: 43, isCharging: false)
+        await vm.refresh()
+        precondition(vm.sleepingBattery == nil && vm.menuBarBattery == hid.battery)
+        hid.battery = nil
+        hid.snapshotError = .mouseAsleep
+        await vm.refresh()
+        hid.devices = []
+        await vm.refresh()
+        precondition(vm.menuBarBattery == nil)
+        hid.devices = [mouse]
+        await vm.refresh()
+        precondition(vm.mouseAsleep && vm.menuBarBattery == nil, "Never reuse a detached receiver's reading")
+    }
+
     static func checkMouseIdentity(_ mouse: DeviceFingerprint) async throws {
         let suite = "Identity.\(UUID())"
         let db = UserDefaults(suiteName: suite)!

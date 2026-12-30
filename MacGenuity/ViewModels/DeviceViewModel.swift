@@ -16,6 +16,10 @@ final class DeviceViewModel: ObservableObject {
     @Published private(set) var status: MouseStatus = .unknown
     @Published private(set) var info: MouseInfo?
     @Published private(set) var battery: BatteryState?
+    @Published private(set) var sleepingBattery: BatteryState?
+    var menuBarBattery: BatteryState? { battery ?? sleepingBattery }
+    private let sleepingBatteryLifetime: TimeInterval
+    private var batteryExpiryTask: Task<Void, Never>?
     @Published private(set) var reportedDPI: DeviceDPIState?
     @Published private(set) var wheelColour: WheelColour?
     @Published private(set) var mouseAsleep = false
@@ -93,6 +97,7 @@ final class DeviceViewModel: ObservableObject {
          audioService: AudioService? = nil,
          quadCast2SService: QuadCast2SService? = nil,
          history: BatteryHistory? = nil,
+         sleepingBatteryLifetime: TimeInterval = 2 * 60 * 60,
          presetStore: PresetStore? = nil,
          deviceStates: DeviceStateStore? = nil,
          quadCast2SStates: QuadCast2SStateStore? = nil,
@@ -104,6 +109,7 @@ final class DeviceViewModel: ObservableObject {
         self.microphoneIO = MicrophoneIO(audioService ?? CoreAudioMicrophoneService())
         self.quadCast2SService = quadCast2SService ?? QuadCast2SHardwareService()
         self.history = history ?? BatteryHistory()
+        self.sleepingBatteryLifetime = sleepingBatteryLifetime
         self.presetStore = presetStore ?? PresetStore()
         self.deviceStates = deviceStates ?? DeviceStateStore()
         self.quadCast2SStates = quadCast2SStates ?? QuadCast2SStateStore()
@@ -168,6 +174,7 @@ final class DeviceViewModel: ObservableObject {
         selectionGeneration &+= 1
         refreshPending = false
         pollTask?.cancel(); pollTask = nil
+        clearSleepingBattery()
         cancelLightingTasks()
         for task in volumeTasks.values { task.cancel() }
         volumeTasks.removeAll()
@@ -411,6 +418,7 @@ final class DeviceViewModel: ObservableObject {
             let switched = newKey != lastFingerprintKey
             if switched {
                 cancelLightingTasks()
+                clearSleepingBattery()
                 self.info = nil
                 self.battery = nil
                 self.reportedDPI = nil
@@ -421,6 +429,11 @@ final class DeviceViewModel: ObservableObject {
                 lastFingerprintKey = newKey
             }
             let asleep = snapshot.error == .mouseAsleep
+            if asleep && snapshot.battery == nil && profile.capabilities.contains(.battery) {
+                retainSleepingBattery()
+            } else {
+                clearSleepingBattery()
+            }
             if mouseAsleep != asleep { mouseAsleep = asleep }
             if mouse.isPulsefireHasteWireless {
                 if dpiRevision == dpiSelectionRevision, reportedDPI != snapshot.dpi {
@@ -525,7 +538,29 @@ final class DeviceViewModel: ObservableObject {
         dpiPreviewRestoreTask?.cancel(); dpiPreviewRestoreTask = nil
     }
 
+    // A sleeping receiver provides no fresh reading. Never extend the deadline on a poll,
+    // replay a charging indication, or feed cached data into history and notifications.
+    private func retainSleepingBattery() {
+        guard let battery, let lastUpdate else { return }
+        let remaining = sleepingBatteryLifetime - max(0, Date().timeIntervalSince(lastUpdate))
+        guard remaining > 0 else { return }
+        sleepingBattery = BatteryState(percent: battery.percent, isCharging: false)
+        batteryExpiryTask = Task { [weak self] in
+            do { try await Task.sleep(for: .seconds(remaining)) } catch { return }
+            guard !Task.isCancelled else { return }
+            self?.sleepingBattery = nil
+            self?.batteryExpiryTask = nil
+        }
+    }
+
+    private func clearSleepingBattery() {
+        batteryExpiryTask?.cancel()
+        batteryExpiryTask = nil
+        if sleepingBattery != nil { sleepingBattery = nil }
+    }
+
     private func clearDeviceState() {
+        clearSleepingBattery()
         cancelLightingTasks()
         lightingMessage = nil
         dpiMessage = nil

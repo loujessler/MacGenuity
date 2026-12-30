@@ -38,9 +38,11 @@
 "Advanced" = "Avançado";
 "All" = "Todos";
 "Allow Input Monitoring" = "Permitir o monitoramento de entrada";
+"Allow MacGenuity in Privacy & Security → Accessibility to change scrolling." = "Para alterar a rolagem, autorize o MacGenuity em Privacidade e Segurança → Acessibilidade.";
 "Already enabled?" = "Já está ativado?";
 "App" = "App";
 "Application" = "Aplicativo";
+"Applies to all mouse wheels. Trackpad gestures stay unchanged." = "Vale para todos os mouses com roda. Os gestos do trackpad não mudam.";
 "Apply" = "Aplicar";
 "Apply frame" = "Aplicar quadro";
 "Apply lighting" = "Aplicar iluminação";
@@ -107,6 +109,7 @@
 "Couldn’t relaunch MacGenuity" = "Não foi possível reiniciar o MacGenuity";
 "Couldn’t restore lighting: %@" = "Não foi possível restaurar a iluminação: %@";
 "Couldn’t select DPI level: %@" = "Não foi possível selecionar o nível de DPI: %@";
+"Couldn’t start mouse scrolling. Try again or relaunch MacGenuity." = "Não foi possível iniciar a rolagem. Tente de novo ou reinicie o MacGenuity.";
 "Cross-fade" = "Dissolução";
 "Custom canvas" = "Desenho personalizado";
 "Cyan" = "Ciano";
@@ -238,6 +241,8 @@
 "Middle click" = "Clique do meio";
 "More" = "Mais";
 "More actions" = "Mais ações";
+"Mouse asleep · last battery reading: %lld%%" = "Mouse em repouso · última leitura da bateria %lld%%";
+"Mouse wheel" = "Roda do mouse";
 "Mouse" = "Mouse";
 "Mouse asleep · move it to wake" = "Mouse em repouso · mova-o para ativá-lo";
 "Mouse disconnected. Reconnect the receiver and try again." = "Mouse desconectado. Reconecte o receptor e tente novamente.";
@@ -313,6 +318,7 @@
 "Response (%lld bytes)" = "Resposta (%lld bytes)";
 "Restore defaults" = "Restaurar padrões";
 "Restore factory default for this button" = "Restaurar a função de fábrica deste botão";
+"Reverse scroll direction" = "Inverter direção da rolagem";
 "Reverse" = "Inversa";
 "Right click" = "Clique direito";
 "Sample rate" = "Taxa de amostragem";
@@ -328,6 +334,7 @@
 "Show percentage in the menu bar" = "Mostrar porcentagem na barra de menus";
 "Side back" = "Botão lateral traseiro";
 "Side forward" = "Botão lateral dianteiro";
+"Smooth scrolling" = "Rolagem suave";
 "Softness" = "Suavidade";
 "Software updates" = "Atualizações de software";
 "Solid" = "Cor sólida";
@@ -352,6 +359,7 @@
 "Transition" = "Transição";
 "Travelling colour and brightness bands" = "Faixas móveis de cor e brilho";
 "Trigger fade" = "Dissipar ao clicar";
+"Try again" = "Tentar de novo";
 "UID" = "UID";
 "USB cable" = "Cabo USB";
 "USB port %@" = "Porta USB %@";

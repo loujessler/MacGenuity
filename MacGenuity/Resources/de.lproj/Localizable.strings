@@ -38,9 +38,11 @@
 "Advanced" = "Erweitert";
 "All" = "Alle";
 "Allow Input Monitoring" = "Eingabeüberwachung erlauben";
+"Allow MacGenuity in Privacy & Security → Accessibility to change scrolling." = "Erlaube MacGenuity unter „Datenschutz & Sicherheit → Bedienungshilfen“ den Zugriff, um das Scrollen zu ändern.";
 "Already enabled?" = "Bereits aktiviert?";
 "App" = "App";
 "Application" = "Programm";
+"Applies to all mouse wheels. Trackpad gestures stay unchanged." = "Gilt für alle Mausräder. Trackpad-Gesten bleiben unverändert.";
 "Apply" = "Anwenden";
 "Apply frame" = "Bild anwenden";
 "Apply lighting" = "Beleuchtung anwenden";
@@ -107,6 +109,7 @@
 "Couldn’t relaunch MacGenuity" = "MacGenuity konnte nicht neu gestartet werden";
 "Couldn’t restore lighting: %@" = "Beleuchtung konnte nicht wiederhergestellt werden: %@";
 "Couldn’t select DPI level: %@" = "DPI-Stufe konnte nicht ausgewählt werden: %@";
+"Couldn’t start mouse scrolling. Try again or relaunch MacGenuity." = "Scrollen konnte nicht aktiviert werden. Versuche es erneut oder starte MacGenuity neu.";
 "Cross-fade" = "Überblenden";
 "Custom canvas" = "Eigene Zeichenfläche";
 "Cyan" = "Cyan";
@@ -238,6 +241,8 @@
 "Middle click" = "Mittelklick";
 "More" = "Mehr";
 "More actions" = "Weitere Aktionen";
+"Mouse asleep · last battery reading: %lld%%" = "Maus im Ruhezustand · letzter Akkustand %lld %%";
+"Mouse wheel" = "Mausrad";
 "Mouse" = "Maus";
 "Mouse asleep · move it to wake" = "Maus im Ruhezustand · zum Aufwecken bewegen";
 "Mouse disconnected. Reconnect the receiver and try again." = "Maus getrennt. Schließe den Empfänger erneut an und versuche es noch einmal.";
@@ -313,6 +318,7 @@
 "Response (%lld bytes)" = "Antwort (%lld Byte)";
 "Restore defaults" = "Standard wiederherstellen";
 "Restore factory default for this button" = "Werkseinstellung für diese Taste wiederherstellen";
+"Reverse scroll direction" = "Scrollrichtung umkehren";
 "Reverse" = "Rückwärts";
 "Right click" = "Rechtsklick";
 "Sample rate" = "Abtastrate";
@@ -328,6 +334,7 @@
 "Show percentage in the menu bar" = "Prozentwert in der Menüleiste anzeigen";
 "Side back" = "Seitentaste hinten";
 "Side forward" = "Seitentaste vorn";
+"Smooth scrolling" = "Sanftes Scrollen";
 "Softness" = "Weichheit";
 "Software updates" = "Softwareupdates";
 "Solid" = "Einfarbig";
@@ -352,6 +359,7 @@
 "Transition" = "Übergang";
 "Travelling colour and brightness bands" = "Wandernde Farb- und Helligkeitsbänder";
 "Trigger fade" = "Abklingen bei Klick";
+"Try again" = "Erneut versuchen";
 "UID" = "UID";
 "USB cable" = "USB-Kabel";
 "USB port %@" = "USB-Anschluss %@";

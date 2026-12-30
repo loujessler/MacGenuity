@@ -21,8 +21,9 @@
 
 ## Fonctionnalités
 
-- **Suivre la batterie.** L’anneau dans la barre des menus indique le pourcentage de batterie et l’état de charge. Les réglages proposent une alerte de batterie faible et un historique sur dix heures.
+- **Suivre la batterie.** L’anneau dans la barre des menus indique le pourcentage de batterie et l’état de charge. Les réglages proposent une alerte de batterie faible et un historique sur dix heures. Lorsque la souris est en veille, le dernier relevé reste visible pendant deux heures au maximum.
 - **Régler la souris.** Avec la Pulsefire Haste Wireless d’origine, le menu affiche le niveau DPI actif et l’éclairage de la molette. Les réglages permettent de modifier cinq niveaux DPI, d’enregistrer des préréglages d’éclairage et de réaffecter les boutons compatibles.
+- **Régler le défilement.** Dans **Réglages → Général → Molette de la souris**, activez séparément le défilement fluide et l’inversion du sens. Le module [SmoothWheel](https://github.com/AntonMazur/SmoothWheel) nécessite l’autorisation Accessibilité. Il agit sur toutes les molettes classiques sans modifier les gestes du trackpad.
 - **Gérer le micro.** Vérifiez si le son est coupé et si le micro est l’entrée par défaut. Réglez le niveau d’entrée sur les modèles compatibles et commandez la sourdine matérielle de certaines révisions du SoloCast. Le QuadCast 2 S dispose aussi d’un éditeur d’éclairage LED par LED. Sélectionnez une LED avec les flèches et colorez-la avec la barre d’espace.
 
 ## Installation

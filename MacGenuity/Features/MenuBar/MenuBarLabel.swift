@@ -17,10 +17,12 @@ struct MenuBarLabel: View {
         if viewModel.status == .permissionRequired {
             Image(systemName: "lock.shield")
                 .accessibilityLabel("MacGenuity requires Input Monitoring")
-        } else if let battery = viewModel.battery, viewModel.status != .disconnected {
+        } else if let battery = viewModel.menuBarBattery, viewModel.status != .disconnected {
+            let label = viewModel.sleepingBattery == nil ? battery.accessibilityLabel
+                : String(localized: "Mouse asleep · last battery reading: \(battery.percent)%")
             Image(nsImage: Self.batteryImage(battery, showPercent: settings.showBatteryPercent))
-                .accessibilityLabel(battery.accessibilityLabel)
-                .help(battery.accessibilityLabel)
+                .accessibilityLabel(label)
+                .help(label)
         } else {
             MacGenuityMark()
         }
