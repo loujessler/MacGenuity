@@ -48,6 +48,16 @@ final class AppSettings: ObservableObject {
         didSet { defaults.set(smoothScrolling, forKey: Keys.smoothScrolling) }
     }
 
+    static let scrollSpeedRange = 0.5...3.0
+
+    static func validScrollSpeed(_ value: Double) -> Double {
+        scrollSpeedRange.contains(value) ? value : 1
+    }
+
+    @Published var scrollSpeed: Double {
+        didSet { defaults.set(scrollSpeed, forKey: Keys.scrollSpeed) }
+    }
+
     @Published var reverseScrolling: Bool {
         didSet { defaults.set(reverseScrolling, forKey: Keys.reverseScrolling) }
     }
@@ -88,6 +98,7 @@ final class AppSettings: ObservableObject {
         theme = defaults.string(forKey: Keys.theme).flatMap(AppTheme.init(rawValue:)) ?? .system
         smoothScrolling = defaults.bool(forKey: Keys.smoothScrolling)
         reverseScrolling = defaults.bool(forKey: Keys.reverseScrolling)
+        scrollSpeed = Self.validScrollSpeed(defaults.double(forKey: Keys.scrollSpeed))
         self.showBatteryPercent       = defaults.object(forKey: Keys.showBatteryPercent) as? Bool ?? true
         self.refreshInterval          = defaults.object(forKey: Keys.refreshInterval) as? TimeInterval ?? 60
         self.lowBatteryWarningEnabled = defaults.object(forKey: Keys.lowBatteryWarningEnabled) as? Bool ?? true
@@ -122,6 +133,7 @@ final class AppSettings: ObservableObject {
         static let theme = "theme"
         static let smoothScrolling = "smoothScrolling"
         static let reverseScrolling = "reverseScrolling"
+        static let scrollSpeed = "scrollSpeed"
         static let showBatteryPercent = "showBatteryPercent"
         static let refreshInterval = "refreshInterval"
         static let lowBatteryWarningEnabled = "lowBatteryWarningEnabled"

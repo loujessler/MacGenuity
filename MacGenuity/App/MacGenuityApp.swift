@@ -31,6 +31,7 @@ struct MacGenuityApp: App {
         // Install the Dock-policy watcher early so the very first window
         // open / close transition is observed.
         DockPolicyManager.shared.install()
+        MenuBarContextMenu.install()
 
         let settings = AppSettings()
         let presetStore = PresetStore()

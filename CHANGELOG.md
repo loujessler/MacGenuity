@@ -4,6 +4,11 @@ All notable changes to MacGenuity are documented in this file.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.2.1] — 2026-12-31
+
+- Right-click or Control-click the menu bar icon to quit MacGenuity. A regular click still opens the device panel.
+- Adjust mouse wheel speed from 0.5× to 3× in Settings → General → Mouse wheel. The slider works with or without smoothing and leaves trackpad gestures unchanged.
+
 ## [1.2.0] — 2026-12-31
 
 - Keep the last known mouse battery percentage in the menu bar for up to two hours after the last reading while the mouse sleeps.

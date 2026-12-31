@@ -23,14 +23,14 @@
 
 - **Suivre la batterie.** L’anneau dans la barre des menus indique le pourcentage de batterie et l’état de charge. Les réglages proposent une alerte de batterie faible et un historique sur dix heures. Lorsque la souris est en veille, le dernier relevé reste visible pendant deux heures au maximum.
 - **Régler la souris.** Avec la Pulsefire Haste Wireless d’origine, le menu affiche le niveau DPI actif et l’éclairage de la molette. Les réglages permettent de modifier cinq niveaux DPI, d’enregistrer des préréglages d’éclairage et de réaffecter les boutons compatibles.
-- **Régler le défilement.** Dans **Réglages → Général → Molette de la souris**, activez séparément le défilement fluide et l’inversion du sens. Le module [SmoothWheel](https://github.com/AntonMazur/SmoothWheel) nécessite l’autorisation Accessibilité. Il agit sur toutes les molettes classiques sans modifier les gestes du trackpad.
+- **Régler le défilement.** Dans **Réglages → Général → Molette de la souris**, réglez la vitesse de 0,5× à 3×, activez le défilement fluide ou inversez le sens. Le module [SmoothWheel](https://github.com/AntonMazur/SmoothWheel) nécessite l’autorisation Accessibilité. Il agit sur toutes les molettes classiques sans modifier les gestes du trackpad.
 - **Gérer le micro.** Vérifiez si le son est coupé et si le micro est l’entrée par défaut. Réglez le niveau d’entrée sur les modèles compatibles et commandez la sourdine matérielle de certaines révisions du SoloCast. Le QuadCast 2 S dispose aussi d’un éditeur d’éclairage LED par LED. Sélectionnez une LED avec les flèches et colorez-la avec la barre d’espace.
 
 ## Installation
 
 1. Téléchargez le DMG universel. [Dernière version stable](https://github.com/loujessler/MacGenuity/releases/latest)
 2. Ouvrez le DMG, faites glisser **MacGenuity** dans **Applications**, puis lancez l’app.
-3. Cliquez sur l’icône de MacGenuity ou sur l’anneau de batterie dans la barre des menus. Ouvrez **Réglages → Appareils** pour configurer un appareil connecté.
+3. Cliquez sur l’icône de MacGenuity ou sur l’anneau de batterie dans la barre des menus. Ouvrez **Réglages → Appareils** pour configurer un appareil connecté. Pour quitter, faites un clic droit ou un Contrôle-clic sur l’icône et choisissez **Quitter MacGenuity**.
 
 Ouvrez **Réglages → Général → Langue** pour choisir la langue de MacGenuity. Sélectionnez **Langue du système** pour suivre macOS. Cliquez sur **Relancer pour changer de langue** ou attendez la prochaine ouverture de l’app.
 

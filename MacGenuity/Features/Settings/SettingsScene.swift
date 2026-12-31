@@ -124,6 +124,11 @@ private struct SettingsPages: NSViewControllerRepresentable {
 
 private struct GeneralPane: View {
     @ObservedObject private var scrolling = MouseScrolling.shared
+
+    private var speedLabel: String {
+        settings.scrollSpeed.formatted(.number.precision(.fractionLength(1))) + "×"
+    }
+
     @EnvironmentObject private var updater: AppUpdater
     @ObservedObject var settings: AppSettings
 
@@ -181,6 +186,20 @@ private struct GeneralPane: View {
             Section {
                 Toggle("Smooth scrolling", isOn: $settings.smoothScrolling)
                 Toggle("Reverse scroll direction", isOn: $settings.reverseScrolling)
+                LabeledContent("Scroll speed") {
+                    HStack(spacing: 10) {
+                        Slider(value: $settings.scrollSpeed, in: AppSettings.scrollSpeedRange, step: 0.1)
+                            .frame(maxWidth: 190)
+                            .accessibilityLabel("Scroll speed")
+                            .accessibilityValue(speedLabel)
+                        Text(verbatim: speedLabel)
+                            .monospacedDigit()
+                            .frame(minWidth: 42, alignment: .trailing)
+                        Button("Reset") { settings.scrollSpeed = 1 }
+                            .disabled(settings.scrollSpeed == 1)
+                            .accessibilityLabel("Reset scroll speed")
+                    }
+                }
                 if let issue = scrolling.issue {
                     VStack(alignment: .leading, spacing: 8) {
                         if issue == .needsAccessibility {

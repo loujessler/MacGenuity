@@ -313,6 +313,7 @@
 "Relaunch to apply language" = "Reiniciar para mudar o idioma";
 "Release notes" = "Notas da versão";
 "Repeats" = "Repetições";
+"Reset scroll speed" = "Redefinir velocidade de rolagem";
 "Reset" = "Redefinir";
 "Reset Access & Relaunch" = "Redefinir acesso e reiniciar";
 "Response (%lld bytes)" = "Resposta (%lld bytes)";
@@ -326,6 +327,7 @@
 "Save the current configuration as a named preset to recall it later." = "Salve a configuração atual com um nome para reutilizá-la depois.";
 "Scale the RGB colour independently of device brightness." = "Ajuste a intensidade da cor RGB independentemente do brilho do dispositivo.";
 "Scan HID interfaces" = "Buscar interfaces HID";
+"Scroll speed" = "Velocidade de rolagem";
 "Select DPI level %lld" = "Selecionar o nível de DPI %lld";
 "Send" = "Enviar";
 "Sending…" = "Enviando…";

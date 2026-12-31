@@ -313,6 +313,7 @@
 "Relaunch to apply language" = "Relaunch to apply language";
 "Release notes" = "Release notes";
 "Repeats" = "Repeats";
+"Reset scroll speed" = "Reset scroll speed";
 "Reset" = "Reset";
 "Reset Access & Relaunch" = "Reset Access & Relaunch";
 "Response (%lld bytes)" = "Response (%lld bytes)";
@@ -326,6 +327,7 @@
 "Save the current configuration as a named preset to recall it later." = "Save the current configuration as a named preset to recall it later.";
 "Scale the RGB colour independently of device brightness." = "Scale the RGB colour independently of device brightness.";
 "Scan HID interfaces" = "Scan HID interfaces";
+"Scroll speed" = "Scroll speed";
 "Select DPI level %lld" = "Select DPI level %lld";
 "Send" = "Send";
 "Sending…" = "Sending…";

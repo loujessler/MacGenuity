@@ -20,11 +20,13 @@ final class MouseScrolling: ObservableObject {
     private init() {}
 
     func observe(_ settings: AppSettings) {
-        settings.$smoothScrolling.combineLatest(settings.$reverseScrolling)
-            .sink { [weak self] smooth, reverse in
+        settings.$smoothScrolling.combineLatest(settings.$reverseScrolling, settings.$scrollSpeed)
+            .sink { [weak self] smooth, reverse, speed in
                 guard let self else { return }
-                engine.configure(smooth: smooth, reverse: reverse)
-                enabled = smooth || reverse
+                engine.configure(smooth: smooth, reverse: reverse, speed: speed)
+                let needsTap = smooth || reverse || speed != 1
+                guard needsTap != enabled else { return }
+                enabled = needsTap
                 refresh()
             }
             .store(in: &observers)
@@ -119,14 +121,13 @@ final class WheelScrollEngine {
          post: @escaping (CGEvent) -> Void = { $0.post(tap: .cgSessionEventTap) }) {
         self.uptime = uptime
         self.post = post
-        // Preserve macOS wheel distance and acceleration at the default smoothing level.
-        stream.speed = 1 / ScrollEventStream.baseSpeedMultiplier
     }
 
-    func configure(smooth: Bool, reverse: Bool) {
+    func configure(smooth: Bool, reverse: Bool, speed: Double = 1) {
         cancel()
         self.smooth = smooth
         stream.reversed = reverse
+        stream.speed = AppSettings.validScrollSpeed(speed)
     }
 
     /// False suppresses a wheel event only when the smoother accepted it.
@@ -151,7 +152,8 @@ final class WheelScrollEngine {
             return true
         }
         guard smooth else {
-            if stream.reversed { Self.reverseWheel(event) }
+            let scale = stream.reversed ? -stream.speed : stream.speed
+            if scale != 1 { Self.scaleWheel(event, by: scale) }
             return true
         }
 
@@ -172,19 +174,19 @@ final class WheelScrollEngine {
         return false
     }
 
-    private static func reverseWheel(_ event: CGEvent) {
+    private static func scaleWheel(_ event: CGEvent, by scale: Double) {
         // Quartz can recalculate related deltas on write. Capture all three
         // representations before changing any of them.
         for (line, point, fixed) in [
             (CGEventField.scrollWheelEventDeltaAxis1, CGEventField.scrollWheelEventPointDeltaAxis1, CGEventField.scrollWheelEventFixedPtDeltaAxis1),
             (.scrollWheelEventDeltaAxis2, .scrollWheelEventPointDeltaAxis2, .scrollWheelEventFixedPtDeltaAxis2)
         ] {
-            let lines = event.getIntegerValueField(line)
-            let points = event.getIntegerValueField(point)
+            let lines = event.getDoubleValueField(line)
+            let points = event.getDoubleValueField(point)
             let fraction = event.getDoubleValueField(fixed)
-            event.setIntegerValueField(line, value: 0 &- lines)
-            event.setIntegerValueField(point, value: 0 &- points)
-            event.setDoubleValueField(fixed, value: -fraction)
+            event.setDoubleValueField(line, value: (lines * scale).rounded())
+            event.setDoubleValueField(point, value: (points * scale).rounded())
+            event.setDoubleValueField(fixed, value: fraction * scale)
         }
     }
 

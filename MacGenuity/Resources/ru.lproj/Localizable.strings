@@ -298,7 +298,7 @@
 "QuadCast 2 S returned an invalid %@ report." = "QuadCast 2 S вернул некорректный отчёт %@.";
 "QuadCast does not implement HID info parse" = "QuadCast не поддерживает чтение сведений через HID";
 "QuadCast is USB-powered; no battery" = "QuadCast питается по USB и не имеет батареи";
-"Quit MacGenuity" = "Выйти из MacGenuity";
+"Quit MacGenuity" = "Завершить MacGenuity";
 "R%lld G%lld B%lld" = "R%lld G%lld B%lld";
 "RRGGBB" = "RRGGBB";
 "Raw packet sender" = "Отправка пакетов вручную";
@@ -313,6 +313,7 @@
 "Relaunch to apply language" = "Перезапустить для смены языка";
 "Release notes" = "История изменений";
 "Repeats" = "Повторы";
+"Reset scroll speed" = "Сбросить скорость прокрутки";
 "Reset" = "Сбросить";
 "Reset Access & Relaunch" = "Сбросить доступ и перезапустить";
 "Response (%lld bytes)" = "Ответ (%lld байт)";
@@ -326,6 +327,7 @@
 "Save the current configuration as a named preset to recall it later." = "Сохраните текущие настройки как именованный пресет, чтобы использовать их позже.";
 "Scale the RGB colour independently of device brightness." = "Меняйте интенсивность цвета RGB независимо от яркости устройства.";
 "Scan HID interfaces" = "Найти интерфейсы HID";
+"Scroll speed" = "Скорость прокрутки";
 "Select DPI level %lld" = "Выбрать уровень DPI %lld";
 "Send" = "Отправить";
 "Sending…" = "Отправка…";

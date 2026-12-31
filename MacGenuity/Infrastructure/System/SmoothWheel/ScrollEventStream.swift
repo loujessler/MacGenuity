@@ -8,8 +8,8 @@ import Dispatch
 public final class ScrollEventStream {
     public static let marker: Int64 = 0x53574C31
     public static let modifierMask: CGEventFlags = [.maskShift, .maskControl, .maskAlternate, .maskCommand]
-    /// Product baseline: the 1× setting travels three times the native wheel distance.
-    public static let baseSpeedMultiplier = 3.0
+    /// MacGenuity uses the native macOS wheel distance at 1×.
+    public static let baseSpeedMultiplier = 1.0
     public var speed = 1.0
     public var smoothing = 0.45
     public var reversed = false

@@ -24,6 +24,24 @@ final class RelaunchFixture: NSObject, NSApplicationDelegate {
         app.run()
     }
 
+    func checkTrayClicks() {
+        let item = NSStatusBar.system.statusItem(withLength: 28)
+        defer { NSStatusBar.system.removeStatusItem(item) }
+        let button = item.button!
+        let window = button.window!
+        window.contentView?.layoutSubtreeIfNeeded()
+        let point = button.convert(NSPoint(x: button.bounds.midX, y: button.bounds.midY), to: nil)
+        func click(_ type: NSEvent.EventType, _ flags: NSEvent.ModifierFlags = []) -> NSEvent {
+            NSEvent.mouseEvent(with: type, location: point, modifierFlags: flags,
+                timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: window.windowNumber,
+                context: nil, eventNumber: 1, clickCount: 1, pressure: 1)!
+        }
+        precondition(MenuBarContextMenu.contextButton(for: click(.rightMouseDown)) === button)
+        precondition(MenuBarContextMenu.contextButton(for: click(.leftMouseDown, .control)) === button)
+        precondition(MenuBarContextMenu.contextButton(for: click(.leftMouseDown)) == nil)
+        precondition(MenuBarContextMenu.contextButton(for: click(.rightMouseUp)) == nil)
+    }
+
     func applicationDidFinishLaunching(_ notification: Notification) {
         let marker = directory.appendingPathComponent("first")
         let pid = ProcessInfo.processInfo.processIdentifier
@@ -34,24 +52,32 @@ final class RelaunchFixture: NSObject, NSApplicationDelegate {
             precondition(NSApp.appearance?.name == .aqua)
             settings.theme = .system
             precondition(AppSettings().theme == .system && NSApp.appearance == nil)
-            precondition(settings.smoothScrolling && !settings.reverseScrolling)
+            precondition(settings.smoothScrolling && !settings.reverseScrolling && settings.scrollSpeed == 1.7)
+            settings.scrollSpeed = 1
             settings.reverseScrolling = true
             settings.smoothScrolling = false
             let reloaded = AppSettings()
-            precondition(!reloaded.smoothScrolling && reloaded.reverseScrolling)
+            precondition(!reloaded.smoothScrolling && reloaded.reverseScrolling && reloaded.scrollSpeed == 1)
             precondition(settings.language == "de")
             precondition(String(localized: "Language") == "Sprache")
             settings.language = nil
             precondition(AppSettings().language == nil)
             let result = oldPID != pid && kill(oldPID, 0) == -1 && errno == ESRCH ? "ok" : "overlap"
+            checkTrayClicks()
+            let menu = MenuBarContextMenu.makeMenu()
+            let quit = menu.items.first!
+            precondition(quit.title == "MacGenuity beenden" && quit.keyEquivalent == "q")
+            precondition(quit.action == #selector(NSApplication.terminate(_:)) && quit.target === NSApp)
             try! result.write(to: directory.appendingPathComponent("result"), atomically: true, encoding: .utf8)
-            NSApp.terminate(nil)
+            menu.performActionForItem(at: 0)
         } else {
             precondition(settings.theme == .system && NSApp.appearance == nil)
             settings.theme = .dark
             precondition(NSApp.appearance?.name == .darkAqua)
             precondition(settings.language == nil)
             precondition(!settings.smoothScrolling && !settings.reverseScrolling)
+            precondition(settings.scrollSpeed == 1)
+            settings.scrollSpeed = 1.7
             settings.smoothScrolling = true
             settings.language = "de"
             try! String(pid).write(to: marker, atomically: true, encoding: .utf8)
@@ -88,6 +114,7 @@ with tempfile.TemporaryDirectory(dir=pathlib.Path.home() if args.reset else None
     source = work / "Fixture.swift"
     source.write_text(FIXTURE)
     subprocess.run(["swiftc", "-parse-as-library", str(source),
+                    str(ROOT / "MacGenuity/Features/MenuBar/MenuBarContextMenu.swift"),
                     str(ROOT / "MacGenuity/Infrastructure/System/AppSettings.swift"),
                     str(ROOT / "MacGenuity/Infrastructure/System/AppRelauncher.swift"),
                     str(ROOT / "MacGenuity/Shared/Logger.swift"), "-o", str(binary)], check=True)

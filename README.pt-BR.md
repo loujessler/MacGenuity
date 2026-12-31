@@ -23,14 +23,14 @@
 
 - **Saiba quando recarregar.** O anel na barra de menus indica a porcentagem da bateria e se ela está carregando. Nos ajustes, é possível ativar alertas de bateria fraca e consultar até dez horas de histórico. Quando o mouse entra em repouso, a última leitura fica visível por até duas horas.
 - **Ajuste o mouse.** No Pulsefire Haste Wireless original, o menu mostra o DPI ativo e a iluminação da roda. Nos ajustes, você pode editar cinco níveis de DPI, salvar predefinições de iluminação e reatribuir os botões compatíveis.
-- **Ajuste a rolagem.** Em **Ajustes → Geral → Roda do mouse**, ative a rolagem suave e a inversão de direção de forma independente. A integração com [SmoothWheel](https://github.com/AntonMazur/SmoothWheel) requer permissão de Acessibilidade. Ela funciona com todas as rodas convencionais sem alterar os gestos do trackpad.
+- **Ajuste a rolagem.** Em **Ajustes → Geral → Roda do mouse**, ajuste a velocidade de 0,5× a 3×, ative a rolagem suave ou inverta a direção. A integração com [SmoothWheel](https://github.com/AntonMazur/SmoothWheel) requer permissão de Acessibilidade. Ela funciona com todas as rodas convencionais sem alterar os gestos do trackpad.
 - **Gerencie o microfone.** Veja se o microfone está silenciado ou definido como entrada padrão. Ajuste o nível de entrada nos modelos compatíveis e controle o mudo de hardware em algumas revisões do SoloCast. O QuadCast 2 S também tem um editor de iluminação por LED. Use as setas para selecionar um LED e a barra de espaço para pintá-lo.
 
 ## Instalação
 
 1. Baixe o DMG universal. [Versão estável mais recente](https://github.com/loujessler/MacGenuity/releases/latest)
 2. Abra o DMG, arraste **MacGenuity** para **Aplicativos** e abra o app.
-3. Clique no ícone do MacGenuity ou no anel de bateria na barra de menus. Abra **Ajustes → Dispositivos** para configurar um dispositivo conectado.
+3. Clique no ícone do MacGenuity ou no anel de bateria na barra de menus. Abra **Ajustes → Dispositivos** para configurar um dispositivo conectado. Para sair, clique no ícone com o botão direito ou com a tecla Control pressionada e escolha **Encerrar o MacGenuity**.
 
 Abra **Ajustes → Geral → Idioma** para escolher o idioma do MacGenuity. Selecione **Padrão do sistema** para seguir o idioma do macOS. Clique em **Reiniciar para mudar o idioma** para aplicar agora ou aguarde a próxima vez que abrir o app.
 

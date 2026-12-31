@@ -332,6 +332,30 @@ private extension RegressionTests {
         precondition(fields.map { native.getDoubleValueField($0) } == original.map { -$0 })
         precondition(native.getIntegerValueField(.scrollWheelEventIsContinuous) == 0 && output.isEmpty)
 
+        for speed in [0.5, 1.5, 3.0, Double.nan, .infinity, -1.0] {
+            let multiplier = (0.5...3).contains(speed) ? speed : 1
+            for smooth in [false, true] {
+                for reverse in [false, true] {
+                    let scale = multiplier * (reverse ? -1 : 1)
+                    engine.configure(smooth: smooth, reverse: reverse, speed: speed)
+                    let input = wheel(4, -2)
+                    let values = fields.map { input.getDoubleValueField($0) }
+                    precondition(engine.handle(.scrollWheel, input) == !smooth)
+                    if smooth {
+                        advance(150)
+                        for k in [1, 4] {
+                            let total = output.reduce(0.0) { $0 + $1.getDoubleValueField(fields[k]) }
+                            precondition(total == values[k] * scale, "Smoothing must preserve scaled travel on each axis")
+                        }
+                        output.removeAll()
+                    } else {
+                        precondition(fields.map { input.getDoubleValueField($0) } == values.map { $0 * scale })
+                        precondition(output.isEmpty)
+                    }
+                }
+            }
+        }
+
         for reversed in [false, true] {
             engine.configure(smooth: true, reverse: reversed)
             let event = wheel()
@@ -345,7 +369,7 @@ private extension RegressionTests {
             output.removeAll()
         }
         for smooth in [false, true] {
-            engine.configure(smooth: smooth, reverse: true)
+            engine.configure(smooth: smooth, reverse: true, speed: 2)
             for field in [CGEventField.scrollWheelEventIsContinuous, .scrollWheelEventScrollPhase, .scrollWheelEventMomentumPhase] {
                 let event = wheel()
                 event.setIntegerValueField(field, value: 1)

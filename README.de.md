@@ -23,14 +23,14 @@
 
 - **Akkustand ablesen.** Der Ring in der Menüleiste zeigt Ladestand und Ladestatus. In den Einstellungen kannst du eine Warnung bei niedrigem Akkustand aktivieren und den Verlauf der letzten zehn Stunden ansehen. Im Ruhezustand bleibt der letzte Messwert bis zu zwei Stunden in der Menüleiste sichtbar.
 - **Maus einstellen.** Bei der ursprünglichen Pulsefire Haste Wireless zeigt das Menü die aktive DPI-Stufe und die Mausradbeleuchtung. In den Einstellungen kannst du fünf DPI-Stufen bearbeiten, Beleuchtungsvoreinstellungen speichern und unterstützte Tasten neu belegen.
-- **Scrollen anpassen.** Unter **Einstellungen → Allgemein → Mausrad** kannst du sanftes Scrollen und die umgekehrte Scrollrichtung unabhängig voneinander aktivieren. Die Integration von [SmoothWheel](https://github.com/AntonMazur/SmoothWheel) benötigt Zugriff auf die Bedienungshilfen. Sie gilt für alle herkömmlichen Mausräder und lässt Trackpad-Gesten unverändert.
+- **Scrollen anpassen.** Unter **Einstellungen → Allgemein → Mausrad** kannst du die Geschwindigkeit von 0,5× bis 3× einstellen, sanftes Scrollen aktivieren und die Scrollrichtung umkehren. Die Integration von [SmoothWheel](https://github.com/AntonMazur/SmoothWheel) benötigt Zugriff auf die Bedienungshilfen. Sie gilt für alle herkömmlichen Mausräder und lässt Trackpad-Gesten unverändert.
 - **Mikrofon steuern.** Prüfe, ob das Mikrofon stummgeschaltet oder als Standardeingang ausgewählt ist. Je nach Modell kannst du den Eingangspegel regeln und bei kompatiblen SoloCast-Geräten die Hardware-Stummschaltung bedienen. Beim QuadCast 2 S lässt sich jede LED einzeln einstellen. Wähle eine LED mit den Pfeiltasten aus und färbe sie mit der Leertaste.
 
 ## Installation
 
 1. Lade das universelle DMG herunter. [Aktuelle stabile Version](https://github.com/loujessler/MacGenuity/releases/latest)
 2. Öffne das DMG, ziehe **MacGenuity** in den Ordner **Programme** und starte die App.
-3. Klicke in der Menüleiste auf das MacGenuity-Symbol oder den Akkuring. Öffne **Einstellungen → Geräte**, um ein angeschlossenes Gerät zu konfigurieren.
+3. Klicke in der Menüleiste auf das MacGenuity-Symbol oder den Akkuring. Öffne **Einstellungen → Geräte**, um ein angeschlossenes Gerät zu konfigurieren. Klicke mit der rechten Maustaste oder bei gedrückter Control-Taste auf das Symbol und wähle **MacGenuity beenden**.
 
 Unter **Einstellungen → Allgemein → Sprache** wählst du die Sprache von MacGenuity. Mit **Systemstandard** übernimmt die App die Sprache von macOS. Klicke auf **Zum Ändern der Sprache neu starten**, um sofort zu wechseln. Ansonsten gilt die Auswahl beim nächsten Start.
 
